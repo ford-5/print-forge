@@ -1,0 +1,1161 @@
+// =====================================================================
+// PRINT FORGE (engine): type what you want to make, and this file builds it out of
+// simple shapes (balls, boxes, cylinders, cones, rods and rings), then can
+// SCULPT it with a real photo, and turns the result into 3D-print triangles.
+//
+// How it works (different from the Mini Maker):
+//   1. Every shape is a "distance shape": for any point in space it can say
+//      how far that point is from its surface (negative = inside it).
+//      Shapes are blended together, or CUT out of each other.
+//   2. A photo can change that answer too: points outside the photo's
+//      outline are carved away, the photo can be "puffed" into a shape,
+//      and its light and dark parts push the front surface in and out.
+//   3. Space is split into a grid of tiny cubes (like voxels). Wherever the
+//      surface passes between two grid points, a small piece of skin is
+//      made ("surface nets"). The skin is always closed, so it prints.
+// Units are millimeters; z is up; the front faces -y.
+// =====================================================================
+
+// ---------------------------------------------------------------------
+// 0. HELPERS: small vector math, measuring, and saving the STL file
+// ---------------------------------------------------------------------
+function vAdd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function vScale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+function vDot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function vCross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function vLength(a) { return Math.sqrt(vDot(a, a)); }
+function vNormalize(a) {
+  const length = vLength(a) || 1;
+  return vScale(a, 1 / length);
+}
+
+function measureModel(tris) {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const t of tris) {
+    for (const p of t) {
+      for (let k = 0; k < 3; k++) {
+        if (p[k] < min[k]) min[k] = p[k];
+        if (p[k] > max[k]) max[k] = p[k];
+      }
+    }
+  }
+  return { min: min, max: max, size: vSub(max, min) };
+}
+
+function makeStl(tris, title) {
+  const buffer = new ArrayBuffer(84 + tris.length * 50);
+  const view = new DataView(buffer);
+  const header = String(title || "Print Forge model").slice(0, 79);
+  for (let i = 0; i < header.length; i++) view.setUint8(i, header.charCodeAt(i) & 0x7f);
+  view.setUint32(80, tris.length, true);
+
+  let offset = 84;
+  for (const t of tris) {
+    const n = vNormalize(vCross(vSub(t[1], t[0]), vSub(t[2], t[0])));
+    for (const value of [n, t[0], t[1], t[2]]) {
+      view.setFloat32(offset, value[0], true);
+      view.setFloat32(offset + 4, value[1], true);
+      view.setFloat32(offset + 8, value[2], true);
+      offset += 12;
+    }
+    view.setUint16(offset, 0, true);
+    offset += 2;
+  }
+  return new Blob([buffer], { type: "model/stl" });
+}
+
+// ---------------------------------------------------------------------
+// 1. RECIPES: the shapes for each kind of thing
+// ---------------------------------------------------------------------
+function forgeShape(kind, at, size, extra) {
+  return Object.assign({ kind: kind, op: "add", at: at, size: size }, extra || {});
+}
+const fBall = function (x, y, z, w, d, h, o) { return forgeShape("ball", [x, y, z], [w, d, h], o); };
+const fBox = function (x, y, z, w, d, h, o) { return forgeShape("box", [x, y, z], [w, d, h], o); };
+const fCan = function (x, y, z, w, d, h, o) { return forgeShape("cylinder", [x, y, z], [w, d, h], o); };
+const fCone = function (x, y, z, w, d, h, o) { return forgeShape("cone", [x, y, z], [w, d, h], o); };
+const fRod = function (a, b, d0, d1, o) {
+  return forgeShape("rod", a, [d0, d1 == null ? d0 : d1, 0], Object.assign({ to: b }, o || {}));
+};
+const fRing = function (x, y, z, outer, thick, o) { return forgeShape("ring", [x, y, z], [outer, outer, thick], o); };
+const fCut = function (shape) { shape.op = "cut"; return shape; };
+
+// Makes a left/right copy of a list of shapes (x becomes -x).
+function forgeMirror(shapes) {
+  return shapes.map(function (s) {
+    const copy = JSON.parse(JSON.stringify(s));
+    copy.at[0] = -copy.at[0];
+    if (copy.to) copy.to[0] = -copy.to[0];
+    if (copy.turn) copy.turn = -copy.turn;
+    if (copy.roll) copy.roll = -copy.roll;
+    return copy;
+  });
+}
+function forgeBoth(shapes) { return shapes.concat(forgeMirror(shapes)); }
+
+// ----- people -----
+function forgePerson(look, has) {
+  const s = [];
+  const short = look.short ? 0.8 : 1;
+  const z = function (v) { return v * short; };
+  const headSize = look.bigHead ? 14 : 11;
+  const headZ = z(41) + (look.bigHead ? 2 : 0);
+  if (look.robe) {
+    s.push(fCone(0, 0, z(13), 20, 16, z(26), { top: 0.55 }));
+  } else {
+    s.push.apply(s, forgeBoth([
+      fRod([3.5, 0, 0], [3, 0, z(21)], 5.5, 5),
+      fBall(3.6, -2, 1.5, 6, 10, 4)
+    ]));
+  }
+  s.push(fBall(0, 0, z(21), 14, 9, 7));                                   // hips
+  s.push(fCone(0, 0, z(28), 13, 9, z(15), { top: 1.3 }));                  // chest, wider at the shoulders
+  s.push.apply(s, forgeBoth([
+    fRod([8.5, 0, z(34)], [10.5, -1, z(21)], 4.4, 3.8),                    // arms
+    fBall(10.6, -1.2, z(20), 4.6, 4.6, 4.6)                                // hands
+  ]));
+  s.push(fRod([0, 0, z(35)], [0, 0, headZ - 3], 4.5));                     // neck
+  s.push(fBall(0, 0, headZ, headSize, headSize, headSize + 1));            // head
+  s.push(fBall(0, -headSize / 2 + 0.4, headZ - 0.5, 2.4, 2.4, 3));         // nose
+  if (look.ears) {
+    s.push.apply(s, forgeBoth([fRod([headSize / 2 - 1, 0, headZ], [headSize / 2 + 6, 1, headZ + 4], 3.5, 0.8)]));
+  }
+  if (look.hat || has.hat) {
+    s.push(fCan(0, 0, headZ + headSize / 2 - 1, headSize + 9, headSize + 9, 1.6));
+    s.push(fCone(0, 0, headZ + headSize / 2 + 6, headSize + 3, headSize + 3, 14, { top: 0.1 }));
+  }
+  if (look.helmet) {
+    s.push(fBall(0, 0, headZ + 0.8, headSize + 1.6, headSize + 1.6, headSize + 2));
+    s.push(fCut(fBox(0, -headSize / 2 - 0.5, headZ - 0.5, headSize * 0.7, 3, 2.2)));  // eye slit
+    s.push(fCan(0, 0, headZ + headSize / 2 + 2.5, 2.2, 7, 5));                         // crest
+  }
+  if (look.crown || has.crown) {
+    s.push(fRing(0, 0, headZ + headSize / 2 - 0.5, headSize + 2, 2.4));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      s.push(fCone(Math.cos(a) * headSize / 2, Math.sin(a) * headSize / 2, headZ + headSize / 2 + 2, 2.6, 2.6, 4));
+    }
+  }
+  if (look.staff || has.staff) s.push(fRod([12, -2, 0], [12.5, -2, z(52)], 2.6), fBall(12.5, -2, z(53), 5, 5, 5));
+  if (look.sword || has.sword) {
+    s.push(fBox(-12, -3, z(12), 2.4, 1.2, z(24)), fBox(-12, -3, z(24.5), 2, 7, 1.6), fRod([-12, -3, z(25)], [-12, -3, z(29)], 1.8));
+  }
+  if (look.shield || has.shield) s.push(fCan(-11, -6, z(20), 16, 20, 2.5, { tip: 90 }), fBall(-11, -7.5, z(20), 4, 2, 4));
+  if (has.wings) {
+    s.push.apply(s, forgeBoth([fBox(10, 7, z(36), 20, 1.6, 12, { turn: -25, roll: -30 })]));
+  }
+  if (has.horns) s.push.apply(s, forgeBoth([fRod([3, 0, headZ + 4], [6, 2, headZ + 11], 3, 0.6)]));
+  if (has.cape) s.push(fBox(0, 5, z(17), 16, 1.6, z(34), { tip: -6 }));
+  if (has.tail) s.push(fRod([0, 4, z(20)], [0, 14, 1.5], 3.5, 1.5));
+  return s;
+}
+
+// ----- four-legged animals (and dragons) -----
+function forgeAnimal(a, has) {
+  const s = [];
+  const legH = a.legH || 14, len = a.len || 34, wide = a.wide || 14, tall = a.tall || 14;
+  const bodyZ = legH + tall / 2 - 2;
+  s.push(fBall(0, 0, bodyZ, wide, len, tall));
+  const legX = wide / 2 - 2.5, legY = len / 2 - 5, legD = a.legD || 4.5;
+  for (const lx of [-legX, legX]) {
+    for (const ly of [-legY, legY]) {
+      s.push(fRod([lx, ly, bodyZ - 2], [lx * 1.05, ly, 1], legD + 1, legD));
+      s.push(fBall(lx * 1.05, ly - 1, 1.2, legD + 1.5, legD + 3, 3.2));
+    }
+  }
+  const neck = a.neck == null ? 8 : a.neck;
+  const head = a.head || 11;
+  const headY = -len / 2 - neck * 0.55, headZ = bodyZ + tall / 2 + neck * 0.6;
+  s.push(fRod([0, -len / 2 + 5, bodyZ + 2], [0, headY, headZ], a.neckD || 7, (a.neckD || 7) * 0.8));
+  s.push(fBall(0, headY, headZ, head, head, head * 0.95));
+  if (a.snout) s.push(fRod([0, headY, headZ - 1], [0, headY - head / 2 - a.snout, headZ - 2], head * 0.6, head * 0.45));
+  const ear = a.ears;
+  if (ear === "pointy") s.push.apply(s, forgeBoth([fCone(head * 0.32, headY + 1, headZ + head / 2 + 1.5, 4.5, 2.5, 6)]));
+  if (ear === "round") s.push.apply(s, forgeBoth([fCan(head * 0.42, headY + 1, headZ + head / 2, 6, 6, 1.8, { tip: 80 })]));
+  if (ear === "long") s.push.apply(s, forgeBoth([fRod([2, headY + 1, headZ + 3], [3.5, headY + 2.5, headZ + 17], 3.6, 2.6)]));
+  if (ear === "big") s.push.apply(s, forgeBoth([fBall(head * 0.55 + 2, headY + 2, headZ, 9, 2.2, 12, { turn: 25 })]));
+  if (ear === "floppy") s.push.apply(s, forgeBoth([fBall(head / 2, headY + 0.5, headZ - 2, 2.6, 5, 10)]));
+  if (a.trunk) s.push(fRod([0, headY - head / 2, headZ - 1], [0, headY - head / 2 - 4, 1.5], 5, 3.2));
+  if (a.tusks) s.push.apply(s, forgeBoth([fRod([2.5, headY - head / 2 + 1, headZ - 3], [3, headY - head / 2 - 4, headZ - 1], 2, 0.6)]));
+  if (a.horns || has.horns) s.push.apply(s, forgeBoth([fRod([2.5, headY + 1, headZ + head / 2 - 1], [4.5, headY + 5, headZ + head / 2 + 7], 2.8, 0.6)]));
+  if (a.horn) s.push(fRod([0, headY - 2, headZ + head / 2 - 1], [0, headY - 5, headZ + head / 2 + 10], 3, 0.5));
+  if (a.mane) s.push(fBall(0, headY + 2, headZ, head + 6, head + 2, head + 6));
+  if (a.fluffy) {
+    for (let i = 0; i < 8; i++) {
+      const t = (i / 8) * Math.PI * 2;
+      s.push(fBall(Math.cos(t) * wide * 0.3, Math.sin(t) * len * 0.33, bodyZ + 2, 10, 10, 10));
+    }
+  }
+  const tail = a.tail || "short";
+  if (tail === "short") s.push(fRod([0, len / 2 - 1, bodyZ + 2], [0, len / 2 + 4, bodyZ + 3], 3.5, 2));
+  if (tail === "long") s.push(fRod([0, len / 2 - 2, bodyZ], [0, len / 2 + 8, bodyZ - 4], 3.5, 2.6), fRod([0, len / 2 + 8, bodyZ - 4], [2, len / 2 + 16, 1.4], 2.6, 1.6));
+  if (tail === "thin") s.push(fRod([0, len / 2 - 2, bodyZ], [0, len / 2 + 6, bodyZ - 5], 2, 1.6), fRod([0, len / 2 + 6, bodyZ - 5], [3, len / 2 + 14, 1], 1.6, 1.2));
+  if (tail === "fluffy") s.push(fRod([0, len / 2 - 2, bodyZ], [0, len / 2 + 9, 3], 6, 4));
+  if (tail === "dragon") {
+    s.push(fRod([0, len / 2 - 3, bodyZ], [0, len / 2 + 9, bodyZ - 6], 7, 5), fRod([0, len / 2 + 9, bodyZ - 6], [5, len / 2 + 20, 2], 5, 2.5));
+    s.push(fCone(5.5, len / 2 + 22, 2, 6, 6, 3, { tip: -90 }));
+  }
+  if (a.spikes) {
+    for (let i = 0; i < 4; i++) s.push(fCone(0, -len / 4 + i * len / 6, bodyZ + tall / 2 - 0.5, 3, 4, 5));
+  }
+  if (a.wings || has.wings) {
+    s.push.apply(s, forgeBoth([
+      fRod([wide / 2 - 2, -3, bodyZ + 3], [wide / 2 + 14, 0, bodyZ + 18], 3, 1.6),
+      fBox(wide / 2 + 6, 3, bodyZ + 11, 18, 12, 1.4, { roll: -42 })
+    ]));
+  }
+  if (a.shell) s.push(fBall(0, 0, bodyZ + 1, wide + 8, len + 4, tall + 8));
+  if (has.crown) s.push(fRing(0, headY, headZ + head / 2, head * 0.7, 2));
+  return s;
+}
+
+const FORGE_PEOPLE = {
+  person: {}, human: {}, man: {}, woman: {}, boy: {}, girl: {}, kid: {}, hero: {}, adventurer: {}, statue: {},
+  me: {}, friend: {}, villager: {}, farmer: {}, warrior: { sword: true, shield: true },
+  wizard: { robe: true, hat: true, staff: true, beard: true }, witch: { robe: true, hat: true, staff: true },
+  mage: { robe: true, hat: true, staff: true }, sorcerer: { robe: true, staff: true }, priest: { robe: true },
+  cleric: { robe: true, shield: true }, monk: { robe: true }, druid: { robe: true, staff: true },
+  knight: { helmet: true, sword: true, shield: true }, paladin: { helmet: true, sword: true, shield: true },
+  fighter: { sword: true, shield: true }, soldier: { helmet: true, sword: true }, guard: { helmet: true, sword: true },
+  king: { crown: true, robe: true, sword: true }, queen: { crown: true, robe: true }, prince: { crown: true },
+  princess: { crown: true, robe: true }, elf: { ears: true }, ranger: { ears: true, sword: true },
+  goblin: { ears: true, short: true, bigHead: true }, kobold: { short: true, bigHead: true },
+  gnome: { short: true, bigHead: true, hat: true }, dwarf: { short: true, helmet: true, sword: true },
+  halfling: { short: true, bigHead: true }, orc: { ears: true, sword: true }, zombie: {}, vampire: { robe: true },
+  pirate: { sword: true }, ninja: { sword: true }, astronaut: { helmet: true }, angel: { robe: true }
+};
+
+const FORGE_ANIMALS = {
+  cat: { len: 30, wide: 12, tall: 12, legH: 11, legD: 4, neck: 5, head: 11, snout: 1, ears: "pointy", tail: "long" },
+  kitten: { len: 24, wide: 11, tall: 11, legH: 8, legD: 4, neck: 4, head: 12, snout: 1, ears: "pointy", tail: "long" },
+  dog: { len: 34, wide: 13, tall: 13, legH: 14, legD: 4.5, neck: 7, head: 11, snout: 5, ears: "floppy", tail: "short" },
+  puppy: { len: 26, wide: 12, tall: 12, legH: 9, legD: 4.5, neck: 4, head: 13, snout: 3, ears: "floppy", tail: "short" },
+  wolf: { len: 36, wide: 12, tall: 13, legH: 16, legD: 4.5, neck: 7, head: 11, snout: 6, ears: "pointy", tail: "fluffy" },
+  fox: { len: 30, wide: 11, tall: 11, legH: 11, legD: 3.5, neck: 6, head: 10, snout: 5, ears: "pointy", tail: "fluffy" },
+  horse: { len: 40, wide: 13, tall: 15, legH: 24, legD: 4.5, neck: 15, neckD: 8, head: 9, snout: 8, ears: "pointy", tail: "long" },
+  pony: { len: 34, wide: 13, tall: 14, legH: 17, legD: 4.5, neck: 11, head: 10, snout: 6, ears: "pointy", tail: "long" },
+  unicorn: { len: 40, wide: 13, tall: 15, legH: 24, legD: 4.5, neck: 15, neckD: 8, head: 9, snout: 8, ears: "pointy", tail: "long", horn: true },
+  cow: { len: 40, wide: 18, tall: 17, legH: 15, legD: 5, neck: 5, head: 11, snout: 4, ears: "floppy", tail: "thin", horns: true },
+  bull: { len: 40, wide: 19, tall: 18, legH: 15, legD: 5.5, neck: 4, head: 12, snout: 4, ears: "floppy", tail: "thin", horns: true },
+  pig: { len: 32, wide: 18, tall: 16, legH: 8, legD: 5, neck: 2, head: 12, snout: 3, ears: "floppy", tail: "short" },
+  bear: { len: 36, wide: 20, tall: 19, legH: 12, legD: 7, neck: 4, head: 14, snout: 4, ears: "round", tail: "short" },
+  lion: { len: 38, wide: 15, tall: 15, legH: 15, legD: 5, neck: 5, head: 12, snout: 3, ears: "round", tail: "thin", mane: true },
+  tiger: { len: 40, wide: 15, tall: 14, legH: 14, legD: 5, neck: 5, head: 12, snout: 3, ears: "round", tail: "long" },
+  mouse: { len: 22, wide: 13, tall: 12, legH: 4, legD: 3, neck: 2, head: 11, snout: 4, ears: "round", tail: "thin" },
+  rat: { len: 26, wide: 12, tall: 11, legH: 4, legD: 3, neck: 2, head: 10, snout: 5, ears: "round", tail: "thin" },
+  rabbit: { len: 24, wide: 16, tall: 16, legH: 5, legD: 5, neck: 3, head: 13, snout: 1, ears: "long", tail: "short" },
+  bunny: { len: 24, wide: 16, tall: 16, legH: 5, legD: 5, neck: 3, head: 13, snout: 1, ears: "long", tail: "short" },
+  elephant: { len: 40, wide: 22, tall: 22, legH: 16, legD: 9, neck: 2, head: 17, ears: "big", tail: "thin", trunk: true, tusks: true },
+  deer: { len: 34, wide: 12, tall: 13, legH: 22, legD: 3.5, neck: 12, head: 9, snout: 5, ears: "pointy", tail: "short", horns: true },
+  sheep: { len: 30, wide: 18, tall: 16, legH: 12, legD: 3.5, neck: 3, head: 9, snout: 3, ears: "floppy", tail: "short", fluffy: true },
+  goat: { len: 30, wide: 13, tall: 14, legH: 15, legD: 3.5, neck: 7, head: 9, snout: 4, ears: "floppy", tail: "short", horns: true },
+  turtle: { len: 30, wide: 22, tall: 10, legH: 4, legD: 6, neck: 6, neckD: 5, head: 8, snout: 1, tail: "short", shell: true },
+  tortoise: { len: 30, wide: 22, tall: 10, legH: 4, legD: 6, neck: 6, neckD: 5, head: 8, snout: 1, tail: "short", shell: true },
+  dragon: { len: 36, wide: 16, tall: 15, legH: 14, legD: 5.5, neck: 18, neckD: 7, head: 11, snout: 7, tail: "dragon", horns: true, wings: true, spikes: true },
+  dinosaur: { len: 40, wide: 16, tall: 15, legH: 14, legD: 6, neck: 20, neckD: 7, head: 10, snout: 5, tail: "dragon", spikes: true },
+  lizard: { len: 30, wide: 12, tall: 8, legH: 4, legD: 4, neck: 4, head: 9, snout: 5, tail: "dragon" },
+  griffon: { len: 36, wide: 15, tall: 15, legH: 16, legD: 5, neck: 8, head: 11, snout: 4, ears: "pointy", tail: "thin", wings: true },
+  owlbear: { len: 34, wide: 20, tall: 20, legH: 12, legD: 7, neck: 3, head: 15, snout: 2, ears: "pointy", tail: "short" }
+};
+
+// Things that aren't people or animals. Each returns a list of shapes.
+const FORGE_THINGS = {
+  tower: function () {
+    const s = [fCan(0, 0, 20, 24, 24, 40), fCan(0, 0, 41, 28, 28, 4)];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      s.push(fBox(Math.cos(a) * 12, Math.sin(a) * 12, 45, 4.5, 4.5, 5, { turn: a * 180 / Math.PI }));
+    }
+    s.push(fCut(fBox(0, -12, 6, 7, 6, 12)), fCut(fBall(0, -12, 12, 7, 6, 7)), fCut(fBox(0, -12, 27, 3, 6, 6)));
+    return s;
+  },
+  castle: function () {
+    const s = [fBox(0, 0, 9, 40, 40, 18, { blend: 0.3 })];
+    s.push(fCut(fBox(0, 0, 14, 34, 34, 20)));                          // the open yard inside the walls
+    for (const x of [-20, 20]) for (const y of [-20, 20]) {
+      s.push(fCan(x, y, 13, 12, 12, 26), fCan(x, y, 27, 14, 14, 3), fCone(x, y, 34, 14, 14, 12));
+    }
+    s.push(fCut(fBox(0, -20, 6, 9, 8, 12)), fCut(fBall(0, -20, 12, 9, 8, 9)));
+    s.push(fCan(0, 6, 16, 14, 14, 32), fCone(0, 6, 38, 16, 16, 14));   // the keep
+    return s;
+  },
+  house: function () {
+    return [
+      fBox(0, 0, 11, 34, 26, 22, { blend: 0.3 }),
+      fBox(0, -7.5, 27.5, 38, 18, 2.6, { tip: 38, blend: 0.3 }),
+      fBox(0, 7.5, 27.5, 38, 18, 2.6, { tip: -38, blend: 0.3 }),
+      fBox(10, 4, 33, 5, 5, 12),
+      fCut(fBox(0, -13, 6, 7, 4, 13)),
+      fCut(fBox(-10, -13, 13, 6, 3, 6)), fCut(fBox(10, -13, 13, 6, 3, 6))
+    ];
+  },
+  tree: function () {
+    return [fCone(0, 0, 11, 8, 8, 22, { top: 0.7 }), fBall(0, 0, 30, 26, 26, 22), fBall(-8, 2, 26, 16, 16, 14), fBall(8, -2, 27, 16, 16, 14), fBall(2, 4, 38, 16, 16, 14)];
+  },
+  pine: function () {
+    return [fCan(0, 0, 4, 6, 6, 8), fCone(0, 0, 14, 30, 30, 14), fCone(0, 0, 24, 24, 24, 13), fCone(0, 0, 33, 17, 17, 12), fCone(0, 0, 41, 10, 10, 9)];
+  },
+  mushroom: function () {
+    return [fBall(0, 0, 24, 36, 36, 22), fCut(fBox(0, 0, 13, 50, 50, 20)), fCone(0, 0, 12, 12, 12, 24, { top: 0.8 }), fBall(-8, -10, 31, 5, 5, 3), fBall(7, -9, 33, 4, 4, 3), fBall(0, -15, 27, 4, 4, 3)];
+  },
+  flower: function () {
+    const s = [fCone(0, 0, 6, 20, 20, 12, { top: 1.35 }), fRod([0, 0, 10], [0, 0, 36], 3)];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      s.push(fBall(Math.cos(a) * 6, -1, 40 + Math.sin(a) * 6, 7, 3, 7));
+    }
+    s.push(fBall(0, -2, 40, 7, 4, 7), fBall(-5, 0, 22, 9, 2, 4, { roll: 30 }));
+    return s;
+  },
+  cactus: function () {
+    return [fRod([0, 0, 0], [0, 0, 40], 11, 10), fRod([0, 0, 18], [11, 0, 18], 6), fRod([11, 0, 18], [11, 0, 30], 6), fRod([0, 0, 24], [-10, 0, 24], 6), fRod([-10, 0, 24], [-10, 0, 33], 6)];
+  },
+  rock: function () {
+    return [fBall(0, 0, 9, 30, 24, 18), fBall(6, 4, 15, 18, 16, 14), fBall(-7, -3, 14, 14, 14, 12)];
+  },
+  crystal: function () {
+    return [fRod([0, 0, 0], [0, 0, 34], 10, 1.5), fRod([4, 2, 0], [12, 4, 22], 7, 1.2), fRod([-4, 0, 0], [-11, -3, 20], 7, 1.2), fRod([0, -4, 0], [3, -10, 16], 6, 1), fBall(0, 0, 1, 22, 18, 6)];
+  },
+  sword: function () {
+    return [fBox(0, 8, 2, 7, 48, 3), fCone(0, 36, 2, 7, 3, 9, { tip: -90 }), fBox(0, -16.5, 2.5, 26, 5, 5), fRod([0, -19, 2.5], [0, -30, 2.5], 4.5), fBall(0, -32, 2.5, 7, 7, 7)];
+  },
+  dagger: function () {
+    return [fBox(0, 4, 2, 6, 22, 3), fCone(0, 18, 2, 6, 3, 7, { tip: -90 }), fBox(0, -8, 2.5, 16, 4, 5), fRod([0, -10, 2.5], [0, -19, 2.5], 4), fBall(0, -20, 2.5, 6, 6, 6)];
+  },
+  axe: function () {
+    return [fRod([0, -30, 2.5], [0, 22, 2.5], 5), fBall(8, 14, 2, 22, 18, 4), fCut(fBall(19, 14, 2, 10, 24, 10)), fBox(-4, 14, 2, 8, 6, 4)];
+  },
+  hammer: function () {
+    return [fRod([0, -30, 2.5], [0, 18, 2.5], 5), fBox(0, 22, 5, 28, 12, 10, { blend: 0.4 })];
+  },
+  bow: function () {
+    return [fRing(0, 0, 2, 50, 4), fCut(fBox(0, -16, 2, 60, 34, 10)), fRod([-23, 1, 2], [23, 1, 2], 1.2), fBox(0, 22.5, 2, 5, 3, 4)];
+  },
+  shield: function () {
+    return [fCan(0, 0, 2.5, 36, 42, 5), fBall(0, 0, 4, 11, 11, 7), fBox(0, 0, 5, 4, 34, 2), fBox(0, 4, 5, 28, 4, 2)];
+  },
+  key: function () {
+    return [fRing(0, -14, 2.5, 16, 5), fBox(0, 6, 2, 4.5, 30, 4), fBox(4, 17, 2, 5, 3, 4), fBox(4, 21, 2, 5, 3, 4)];
+  },
+  heart: function () {
+    return [fBall(-7, 6, 3, 18, 18, 8), fBall(7, 6, 3, 18, 18, 8), fRod([-6, 4, 3], [0, -15, 3], 14, 3, { blend: 2 }), fRod([6, 4, 3], [0, -15, 3], 14, 3, { blend: 2 })];
+  },
+  star: function () {
+    const s = [fCan(0, 0, 3, 14, 14, 6)];
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI / 2 + (i / 5) * Math.PI * 2;
+      s.push(fRod([0, 0, 3], [Math.cos(a) * 22, Math.sin(a) * 22, 3], 11, 2.5, { blend: 0.6 }));
+    }
+    return s;
+  },
+  moon: function () {
+    return [fCan(0, 0, 2.5, 40, 40, 5), fCut(fCan(10, 4, 2.5, 34, 34, 12))];
+  },
+  coin: function () {
+    return [fCan(0, 0, 1.5, 30, 30, 3), fRing(0, 0, 3, 28, 1.6), fBox(0, 0, 3.3, 3, 14, 1.4), fBox(0, 0, 3.3, 14, 3, 1.4)];
+  },
+  token: function () { return FORGE_THINGS.coin(); },
+  ring: function () {
+    return [fRing(0, 0, 10, 24, 4, { tip: 90 }), fBall(0, 0, 22.5, 7, 7, 6), fCone(0, 0, 20.5, 6, 6, 3)];
+  },
+  crown: function () {
+    const s = [fCan(0, 0, 5, 30, 30, 10), fCut(fCan(0, 0, 6, 25, 25, 14))];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      s.push(fCone(Math.cos(a) * 13.5, Math.sin(a) * 13.5, 13, 5, 3, 8, { turn: a * 180 / Math.PI + 90 }));
+      s.push(fBall(Math.cos(a) * 13.5, Math.sin(a) * 13.5, 17.5, 3, 3, 3));
+    }
+    return s;
+  },
+  mug: function () {
+    return [fCan(0, 0, 18, 30, 30, 36), fCut(fCan(0, 0, 21, 25, 25, 36)), fRing(16, 0, 18, 18, 4.5, { tip: 90, turn: 90 })];
+  },
+  cup: function () { return FORGE_THINGS.mug(); },
+  vase: function () {
+    return [fBall(0, 0, 14, 28, 28, 26), fCone(0, 0, 32, 12, 12, 14, { top: 1.5 }), fCut(fCan(0, 0, 30, 10, 10, 50)), fCut(fBall(0, 0, 15, 22, 22, 20))];
+  },
+  pot: function () {
+    return [fCone(0, 0, 10, 26, 26, 20, { top: 1.3 }), fCan(0, 0, 20, 36, 36, 4), fCut(fCan(0, 0, 14, 28, 28, 20))];
+  },
+  bowl: function () {
+    return [fBall(0, 0, 14, 40, 40, 28), fCut(fBall(0, 0, 15, 35, 35, 25)), fCut(fBox(0, 0, 24, 50, 50, 16))];
+  },
+  bottle: function () {
+    return [fCan(0, 0, 12, 22, 22, 24), fBall(0, 0, 24, 22, 22, 12), fCan(0, 0, 33, 9, 9, 10), fCan(0, 0, 39, 8, 8, 5)];
+  },
+  potion: function () {
+    return [fBall(0, 0, 13, 26, 26, 26), fCan(0, 0, 29, 8, 8, 10), fRing(0, 0, 31, 10, 2), fCan(0, 0, 35, 7, 7, 5), fCut(fBall(0, -13, 13, 10, 3, 6))];
+  },
+  barrel: function () {
+    return [fBall(0, 0, 17, 30, 30, 50), fCut(fBox(0, 0, 41, 40, 40, 14)), fCut(fBox(0, 0, -7, 40, 40, 14)),
+      fRing(0, 0, 6, 28.5, 2), fRing(0, 0, 28, 28.5, 2), fCut(fCan(0, 0, 34, 23, 23, 2))];
+  },
+  chest: function () {
+    return [fBox(0, 0, 8, 34, 22, 16, { blend: 0.4 }), fCan(0, 0, 16, 22, 22, 34, { tip: 90, turn: 90 }),
+      fBox(-9, 0, 8, 3, 23, 16, { blend: 0.2 }), fBox(9, 0, 8, 3, 23, 16, { blend: 0.2 }),
+      fCan(-9, 0, 16, 23.5, 23.5, 3, { tip: 90, turn: 90, blend: 0.2 }), fCan(9, 0, 16, 23.5, 23.5, 3, { tip: 90, turn: 90, blend: 0.2 }), fBox(0, -11.5, 15, 5, 3, 6)];
+  },
+  dice: function () {
+    const s = [fBox(0, 0, 9, 18, 18, 18, { blend: 0 })];
+    s[0].round = 2.5;
+    const pip = function (x, y, z) { s.push(fCut(fBall(x, y, z, 3.4, 3.4, 3.4))); };
+    pip(0, 0, 18);                                                       // 1 on top
+    pip(-4, -9, 13); pip(4, -9, 5);                                      // 2 on the front
+    pip(9, -4, 13); pip(9, 0, 9); pip(9, 4, 5);                          // 3 on the right
+    return s;
+  },
+  skull: function () {
+    return [fBall(0, 0, 18, 26, 28, 26), fBox(0, -8, 6, 16, 12, 10, { blend: 3 }), fCut(fBall(-5.5, -13, 18, 7, 6, 7)), fCut(fBall(5.5, -13, 18, 7, 6, 7)),
+      fCut(fCone(0, -14, 11, 3.5, 4, 5, { top: 0 })), fCut(fBox(0, -14.5, 4, 10, 2, 1.2))];
+  },
+  gravestone: function () {
+    return [fBox(0, 0, 14, 26, 7, 28, { blend: 0.4 }), fCan(0, 0, 28, 26, 7, 1, { tip: 90 }), fCan(0, 0, 28, 26, 26, 7, { tip: 90 }), fBox(0, -2, 2, 34, 14, 4, { blend: 0.4 }),
+      fCut(fBox(0, -3.8, 22, 3, 2, 12)), fCut(fBox(0, -3.8, 24, 10, 2, 3))];
+  },
+  pyramid: function () {
+    const s = [];
+    for (let i = 0; i < 6; i++) s.push(fBox(0, 0, 3 + i * 6, 40 - i * 7, 40 - i * 7, 6, { blend: 0 }));
+    return s;
+  },
+  snowman: function () {
+    return [fBall(0, 0, 10, 26, 26, 22), fBall(0, 0, 26, 19, 19, 17), fBall(0, 0, 39, 14, 14, 13), fCone(0, -9, 39, 3, 3, 7, { tip: 90 }),
+      fCan(0, 0, 45.5, 18, 18, 1.5), fCan(0, 0, 50, 11, 11, 9), fBall(-2.5, -6.3, 41, 2, 2, 2), fBall(2.5, -6.3, 41, 2, 2, 2),
+      fRod([8, 0, 29], [15, -2, 37], 2, 1.2), fRod([-8, 0, 29], [-15, -2, 37], 2, 1.2)];
+  },
+  ghost: function () {
+    return [fCone(0, 0, 14, 28, 26, 28, { top: 0.75 }), fBall(0, 0, 30, 22, 20, 22), fCut(fBall(-4, -10, 32, 4, 4, 6)), fCut(fBall(4, -10, 32, 4, 4, 6)), fCut(fBall(0, -10, 24, 5, 4, 6)),
+      fRod([10, -3, 22], [15, -6, 28], 5, 3), fRod([-10, -3, 22], [-15, -6, 28], 5, 3)];
+  },
+  rocket: function () {
+    return [fCan(0, 0, 21, 16, 16, 30), fCone(0, 0, 44, 16, 16, 16), fBox(9, 0, 7, 4, 10, 14, { blend: 0.4 }), fBox(-9, 0, 7, 4, 10, 14, { blend: 0.4 }), fBox(0, 9, 7, 2.4, 6, 14, { blend: 0.4 }),
+      fCut(fBall(0, -8, 30, 6, 4, 6)), fRing(0, 0, 36, 16.5, 1.6)];
+  },
+  car: function () {
+    return [fBox(0, 0, 9, 22, 46, 9, { blend: 1.5 }), fBox(0, 3, 17, 19, 24, 9, { blend: 2 }), fCut(fBox(0, -9.5, 17.5, 16, 2, 6)),
+      fCan(11, -14, 6, 12, 12, 4, { tip: 90, turn: 90 }), fCan(-11, -14, 6, 12, 12, 4, { tip: 90, turn: 90 }),
+      fCan(11, 14, 6, 12, 12, 4, { tip: 90, turn: 90 }), fCan(-11, 14, 6, 12, 12, 4, { tip: 90, turn: 90 })];
+  },
+  truck: function () {
+    return [fBox(0, 8, 13, 22, 32, 16, { blend: 0.6 }), fBox(0, -16, 11, 22, 14, 14, { blend: 1 }), fCut(fBox(0, -23, 14, 17, 2, 5)),
+      fCan(11.5, -16, 6, 12, 12, 4, { tip: 90, turn: 90 }), fCan(-11.5, -16, 6, 12, 12, 4, { tip: 90, turn: 90 }),
+      fCan(11.5, 14, 6, 12, 12, 4, { tip: 90, turn: 90 }), fCan(-11.5, 14, 6, 12, 12, 4, { tip: 90, turn: 90 })];
+  },
+  boat: function () {
+    return [fBall(0, 0, 9, 22, 56, 26), fCut(fBox(0, 0, 24, 40, 70, 18)), fCut(fBall(0, 0, 13, 18, 50, 12)), fBox(0, 8, 12, 12, 12, 8),
+      fRod([0, -4, 4], [0, -4, 44], 2.5), fBox(0, -1, 28, 1.5, 22, 24)];
+  },
+  ship: function () { return FORGE_THINGS.boat(); },
+  robot: function () {
+    return [fBox(4, 0, 7, 6, 8, 14, { blend: 0.3 }), fBox(-4, 0, 7, 6, 8, 14, { blend: 0.3 }), fBox(0, 0, 23, 20, 12, 18, { blend: 0.5 }),
+      fBox(13, 0, 21, 5, 6, 16, { blend: 0.3 }), fBox(-13, 0, 21, 5, 6, 16, { blend: 0.3 }), fBox(0, 0, 38, 14, 12, 11, { blend: 0.5 }),
+      fCut(fBall(-3.5, -6.5, 39, 3.5, 3, 3.5)), fCut(fBall(3.5, -6.5, 39, 3.5, 3, 3.5)), fBox(0, -6, 35, 6, 1.4, 1.4),
+      fRod([0, 0, 43], [0, 0, 49], 1.4), fBall(0, 0, 50, 3.5, 3.5, 3.5), fCan(0, -6, 25, 6, 1.6, 6, { tip: 90 })];
+  },
+  chair: function () {
+    return [fBox(0, 0, 14, 22, 22, 3, { blend: 0.3 }), fBox(8.5, 8.5, 6.5, 3, 3, 13), fBox(-8.5, 8.5, 6.5, 3, 3, 13), fBox(8.5, -8.5, 6.5, 3, 3, 13), fBox(-8.5, -8.5, 6.5, 3, 3, 13),
+      fBox(0, 9.5, 27, 22, 3, 24, { blend: 0.3 })];
+  },
+  table: function () {
+    return [fBox(0, 0, 18, 40, 26, 3, { blend: 0.3 }), fBox(17, 10, 8.5, 3, 3, 17), fBox(-17, 10, 8.5, 3, 3, 17), fBox(17, -10, 8.5, 3, 3, 17), fBox(-17, -10, 8.5, 3, 3, 17)];
+  },
+  bed: function () {
+    return [fBox(0, 0, 6, 26, 44, 6, { blend: 0.4 }), fBox(0, 1, 11, 24, 40, 4, { blend: 1.5 }), fBox(0, 20, 15, 26, 3, 24, { blend: 0.4 }), fBall(0, 14, 14, 16, 8, 4)];
+  },
+  bird: function () {
+    return [fBall(0, 0, 13, 18, 24, 20), fBall(0, -7, 26, 14, 14, 14), fCone(0, -15, 26, 4.5, 4.5, 7, { tip: 90 }), fBall(-9, 2, 15, 3, 16, 12), fBall(9, 2, 15, 3, 16, 12),
+      fBox(0, 14, 9, 8, 10, 2, { tip: -25 }), fBall(-3, -13.5, 28, 2.2, 2.2, 2.2), fBall(3, -13.5, 28, 2.2, 2.2, 2.2)];
+  },
+  owl: function () {
+    return [fBall(0, 0, 16, 24, 22, 30), fBall(0, -1, 32, 22, 20, 17), fCone(-7, 0, 41, 5, 4, 7), fCone(7, 0, 41, 5, 4, 7), fRing(-4.5, -10, 33, 8, 1.8, { tip: 90 }), fRing(4.5, -10, 33, 8, 1.8, { tip: 90 }),
+      fBall(-4.5, -9.8, 33, 4, 2, 4), fBall(4.5, -9.8, 33, 4, 2, 4), fCone(0, -11, 29, 3, 3, 5, { tip: 150 }), fBall(-11, 1, 16, 4, 14, 20), fBall(11, 1, 16, 4, 14, 20)];
+  },
+  duck: function () {
+    return [fBall(0, 0, 10, 22, 30, 18), fBall(0, -9, 24, 14, 14, 14), fBox(0, -17, 22.5, 7, 9, 3, { blend: 1 }), fBox(0, 14, 15, 10, 8, 3, { tip: -35, blend: 1.5 })];
+  },
+  penguin: function () {
+    return [fBall(0, 0, 18, 22, 20, 34), fBall(0, 0, 36, 16, 16, 15), fCone(0, -9, 36, 4, 4, 6, { tip: 90 }), fBall(-11, 0, 20, 3, 8, 20, { roll: 15 }), fBall(11, 0, 20, 3, 8, 20, { roll: -15 }),
+      fBall(-4, -6, 1.5, 6, 10, 3), fBall(4, -6, 1.5, 6, 10, 3)];
+  },
+  fish: function () {
+    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 4, 12], 4), fBall(0, 0, 22, 10, 32, 20), fCone(0, 22, 22, 2.5, 18, 10, { tip: 90 }), fCone(0, 0, 33, 2, 10, 8, { top: 0.2 }),
+      fBall(-3.5, -11, 24, 3, 3, 3), fBall(3.5, -11, 24, 3, 3, 3)];
+  },
+  shark: function () {
+    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 4, 12], 4), fBall(0, 0, 21, 11, 44, 13), fCone(0, 26, 24, 2.5, 18, 12, { tip: 100 }), fCone(0, 2, 30, 2.2, 10, 10, { top: 0.15 }),
+      fBox(7, -4, 18, 10, 6, 1.4, { roll: -25 }), fBox(-7, -4, 18, 10, 6, 1.4, { roll: 25 })];
+  },
+  spider: function () {
+    const s = [fBall(0, 5, 9, 18, 20, 14), fBall(0, -8, 7, 11, 10, 9), fBall(-2, -12.5, 8.5, 2.2, 2.2, 2.2), fBall(2, -12.5, 8.5, 2.2, 2.2, 2.2)];
+    for (let i = 0; i < 4; i++) {
+      const y = -10 + i * 4;
+      s.push.apply(s, forgeBoth([fRod([4, y, 7], [14, y - 2 + i, 13], 2.4, 2), fRod([14, y - 2 + i, 13], [20, y - 5 + i * 3, 1], 2, 1.6)]));
+    }
+    return s;
+  },
+  snake: function () {
+    return [fRing(0, 0, 3, 32, 6), fRing(0, 0, 8.5, 24, 6), fRod([10, -3, 11], [6, -10, 20], 5.5, 5), fBall(5, -12, 22, 8, 10, 6), fRod([5, -16, 21], [5, -20, 21], 0.8)];
+  },
+  egg: function () { return [fBall(0, 0, 16, 26, 26, 34)]; },
+  octopus: function () {
+    const s = [fBall(0, 0, 22, 24, 24, 26), fBall(-4.5, -11, 20, 4, 3, 4), fBall(4.5, -11, 20, 4, 3, 4)];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      s.push(fRod([Math.cos(a) * 7, Math.sin(a) * 7, 12], [Math.cos(a) * 18, Math.sin(a) * 18, 1.5], 5, 2.5));
+    }
+    return s;
+  },
+  dragonegg: function () {
+    const s = [fBall(0, 0, 16, 26, 26, 34)];
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
+    return s;
+  }
+};
+
+// Other words that mean the same thing as a recipe.
+const FORGE_SYNONYMS = {
+  kitty: "cat", doggy: "dog", hound: "dog", puppy: "puppy", stallion: "horse", mare: "horse", piggy: "pig", hare: "rabbit",
+  trex: "dinosaur", "t-rex": "dinosaur", dino: "dinosaur", wyrm: "dragon", drake: "dragon", wyvern: "dragon", gecko: "lizard",
+  castle: "castle", fort: "castle", fortress: "castle", keep: "castle", turret: "tower", lighthouse: "tower",
+  home: "house", hut: "house", cottage: "house", cabin: "house", shop: "house", tavern: "house", inn: "house",
+  oak: "tree", bush: "tree", christmas: "pine", fir: "pine", spruce: "pine", toadstool: "mushroom", rose: "flower", tulip: "flower", daisy: "flower",
+  boulder: "rock", stone: "rock", gem: "crystal", jewel: "crystal", diamond: "crystal", blade: "sword", knife: "dagger", hatchet: "axe",
+  mallet: "hammer", arrow: "bow", d6: "dice", die: "dice", cube: "dice", tombstone: "gravestone", grave: "gravestone",
+  spaceship: "rocket", ufo: "rocket", automobile: "car", racecar: "car", lorry: "truck", sailboat: "boat", pirateship: "ship",
+  android: "robot", stool: "chair", desk: "table", jar: "pot", flask: "potion", jug: "bottle", treasure: "chest", box: "chest",
+  medal: "coin", badge: "token", chick: "bird", parrot: "bird", crow: "bird", raven: "bird", eagle: "bird", chicken: "bird", hen: "bird",
+  goose: "duck", salmon: "fish", goldfish: "fish", dolphin: "shark", whale: "shark", tarantula: "spider", serpent: "snake",
+  kraken: "octopus", squid: "octopus", teacup: "cup", glass: "cup", bucket: "pot", planet: "egg", ball: "egg", sphere: "egg",
+  lamb: "sheep", ox: "bull", calf: "cow", panda: "bear", teddy: "bear", cub: "bear", leopard: "tiger", cheetah: "tiger", jaguar: "tiger",
+  hamster: "mouse", gerbil: "mouse", reindeer: "deer", moose: "deer", elk: "deer", mammoth: "elephant", gryphon: "griffon", griffin: "griffon",
+  zombie: "zombie", skeleton: "zombie", undead: "zombie", spirit: "ghost", phantom: "ghost", crescent: "moon", love: "heart"
+};
+
+// Words that change any recipe: "a TALL tower", "a dog WITH WINGS".
+const FORGE_EXTRAS = ["wings", "horns", "crown", "hat", "sword", "shield", "staff", "cape", "tail"];
+
+// Turns "a big dragon with a crown" into { name, shapes, note }.
+function forgeRecipe(text) {
+  const words = String(text || "").toLowerCase().replace(/[^a-z0-9\- ]+/g, " ").split(/\s+/).filter(Boolean);
+  const has = {};
+  for (const w of words) {
+    const single = w.replace(/s$/, "");
+    for (const extra of FORGE_EXTRAS) if (w === extra || single === extra || w === extra.replace(/s$/, "")) has[extra] = true;
+  }
+  // Try each word, plain and without a plural "s"/"es", against every recipe.
+  const lookup = function (w) {
+    const tries = [w, w.replace(/es$/, ""), w.replace(/s$/, ""), w.replace(/ies$/, "y")];
+    for (const t of tries) {
+      const name = FORGE_SYNONYMS[t] || t;
+      if (FORGE_THINGS[name] || FORGE_ANIMALS[name] || FORGE_PEOPLE[name]) return name;
+    }
+    return "";
+  };
+  let name = "";
+  if (words.join("").includes("dragonegg")) name = "dragonegg";
+  for (let i = words.length - 1; i >= 0 && !name; i--) {   // the LAST noun wins: "wizard tower" is a tower
+    const found = lookup(words[i]);
+    if (found && !(FORGE_EXTRAS.indexOf(found) >= 0 && i > 0 && words[i - 1] === "with")) name = found;
+  }
+  if (name && FORGE_EXTRAS.indexOf(name) >= 0 && FORGE_THINGS[name]) delete has[name];
+
+  let shapes, note;
+  if (FORGE_ANIMALS[name]) {
+    shapes = forgeAnimal(FORGE_ANIMALS[name], has);
+  } else if (FORGE_PEOPLE[name]) {
+    shapes = forgePerson(FORGE_PEOPLE[name], has);
+  } else if (FORGE_THINGS[name]) {
+    shapes = FORGE_THINGS[name]();
+  } else {
+    name = "";
+    shapes = [fBox(0, 0, 22, 30, 22, 44, { blend: 0 })];
+    shapes[0].round = 6;
+    shapes[0].clay = true;   // left out when a photo is "puffed" into the shape instead
+    note = "I don't have a recipe for that yet, so you get a block of clay. Add a photo below to carve it into shape, or build it yourself from shapes.";
+  }
+
+  // Size words stretch the shapes (the final size is set separately).
+  let sx = 1, sy = 1, sz = 1;
+  const said = function (list) { return list.some(function (w) { return words.indexOf(w) >= 0; }); };
+  if (said(["tall", "long-legged", "skinny", "thin"])) { sz *= 1.35; sx *= 0.9; sy *= 0.9; }
+  if (said(["fat", "chubby", "wide", "round", "plump"])) { sx *= 1.3; sy *= 1.25; }
+  if (said(["flat", "short", "low"])) sz *= 0.75;
+  if (said(["long"])) sy *= 1.3;
+  if (sx !== 1 || sy !== 1 || sz !== 1) {
+    shapes = shapes.map(function (s) {
+      s.at = [s.at[0] * sx, s.at[1] * sy, s.at[2] * sz];
+      if (s.to) s.to = [s.to[0] * sx, s.to[1] * sy, s.to[2] * sz];
+      else s.size = [s.size[0] * sx, s.size[1] * sy, s.size[2] * sz];
+      return s;
+    });
+  }
+  return { name: name, shapes: shapes, note: note || "" };
+}
+
+// Everything the forge knows, for the "ideas" list.
+function forgeRecipeNames() {
+  return Object.keys(FORGE_THINGS).concat(Object.keys(FORGE_ANIMALS), Object.keys(FORGE_PEOPLE));
+}
+
+// ---------------------------------------------------------------------
+// 2. DISTANCE SHAPES: how far is a point from each shape's surface?
+// ---------------------------------------------------------------------
+function forgeClamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// "Smooth minimum": joins two shapes with a soft fillet k mm wide.
+function forgeSmoothMin(a, b, k) {
+  if (k <= 0) return Math.min(a, b);
+  const h = forgeClamp(0.5 + 0.5 * (b - a) / k, 0, 1);
+  return b + (a - b) * h - k * h * (1 - h);
+}
+
+// Prepares one shape: works out its turning and its bounding box, and
+// returns a function that answers "how far is (x, y, z)?".
+function forgeCompile(shape) {
+  const at = shape.at.map(Number);
+  const size = shape.size.map(function (n) { return Math.max(0.2, Math.abs(Number(n) || 0)); });
+  const rad = Math.PI / 180;
+  const ct = Math.cos((shape.turn || 0) * rad), st = Math.sin((shape.turn || 0) * rad);
+  const cp = Math.cos((shape.tip || 0) * rad), sp = Math.sin((shape.tip || 0) * rad);
+  const cr = Math.cos((shape.roll || 0) * rad), sr = Math.sin((shape.roll || 0) * rad);
+  // From the world into the shape's own upright position (undo roll, tip, turn).
+  const local = function (x, y, z) {
+    x -= at[0]; y -= at[1]; z -= at[2];
+    const x1 = x * ct + y * st, y1 = -x * st + y * ct;          // undo the turn (around z)
+    const y2 = y1 * cp + z * sp, z2 = -y1 * sp + z * cp;        // undo the tip (around x)
+    return [x1 * cr - z2 * sr, y2, x1 * sr + z2 * cr];          // undo the roll (around y)
+  };
+  // From the shape's own position back into the world (for the bounding box).
+  const world = function (x, y, z) {
+    const x0 = x * cr + z * sr, z0 = -x * sr + z * cr;
+    const y1 = y * cp - z0 * sp, z1 = y * sp + z0 * cp;
+    return [at[0] + x0 * ct - y1 * st, at[1] + x0 * st + y1 * ct, at[2] + z1];
+  };
+  const hx = size[0] / 2, hy = size[1] / 2, hz = size[2] / 2;
+  let distance, lo, hi;
+
+  if (shape.kind === "rod") {
+    const b = (shape.to || at).map(Number);
+    const r0 = size[0] / 2, r1 = size[1] / 2;
+    const ba = [b[0] - at[0], b[1] - at[1], b[2] - at[2]];
+    const bb = Math.max(1e-6, ba[0] * ba[0] + ba[1] * ba[1] + ba[2] * ba[2]);
+    distance = function (x, y, z) {
+      const px = x - at[0], py = y - at[1], pz = z - at[2];
+      const h = forgeClamp((px * ba[0] + py * ba[1] + pz * ba[2]) / bb, 0, 1);
+      const dx = px - ba[0] * h, dy = py - ba[1] * h, dz = pz - ba[2] * h;
+      return Math.sqrt(dx * dx + dy * dy + dz * dz) - (r0 + (r1 - r0) * h);
+    };
+    const r = Math.max(r0, r1);
+    lo = [Math.min(at[0], b[0]) - r, Math.min(at[1], b[1]) - r, Math.min(at[2], b[2]) - r];
+    hi = [Math.max(at[0], b[0]) + r, Math.max(at[1], b[1]) + r, Math.max(at[2], b[2]) + r];
+  } else {
+    let own;
+    if (shape.kind === "ball") {
+      own = function (x, y, z) {
+        const k0 = Math.sqrt((x / hx) * (x / hx) + (y / hy) * (y / hy) + (z / hz) * (z / hz));
+        const k1 = Math.sqrt((x / (hx * hx)) * (x / (hx * hx)) + (y / (hy * hy)) * (y / (hy * hy)) + (z / (hz * hz)) * (z / (hz * hz)));
+        return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(hx, hy, hz);
+      };
+    } else if (shape.kind === "box") {
+      const r = Math.min(shape.round != null ? shape.round : 0.7, hx, hy, hz);
+      own = function (x, y, z) {
+        const qx = Math.abs(x) - hx + r, qy = Math.abs(y) - hy + r, qz = Math.abs(z) - hz + r;
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0), oz = Math.max(qz, 0);
+        return Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, qy, qz), 0) - r;
+      };
+    } else if (shape.kind === "ring") {
+      const tube = hz, R = Math.max(0.1, hx - tube);
+      own = function (x, y, z) {
+        const q = Math.sqrt(x * x + y * y) - R;
+        return Math.sqrt(q * q + z * z) - tube;
+      };
+    } else {
+      // cylinder or cone (a cylinder is a cone with the same width on top)
+      const top = shape.top != null ? Number(shape.top) : (shape.kind === "cylinder" ? 1 : 0);
+      const r1 = hx, r2 = hx * Math.max(0, top), squash = hy / hx, h = hz;
+      const k2x = r2 - r1, k2y = 2 * h, k2 = k2x * k2x + k2y * k2y;
+      own = function (x, y, z) {
+        const ry = y / squash;
+        const qx = Math.sqrt(x * x + ry * ry), qy = z;
+        const cax = qx - Math.min(qx, qy < 0 ? r1 : r2), cay = Math.abs(qy) - h;
+        const t = forgeClamp(((r2 - qx) * k2x + (h - qy) * k2y) / k2, 0, 1);
+        const cbx = qx - r2 + k2x * t, cby = qy - h + k2y * t;
+        const sign = (cbx < 0 && cay < 0) ? -1 : 1;
+        return sign * Math.sqrt(Math.min(cax * cax + cay * cay, cbx * cbx + cby * cby)) * Math.min(1, squash);
+      };
+      if (top > 1) { /* wider on top: the box below still covers it */ }
+    }
+    distance = function (x, y, z) {
+      const p = local(x, y, z);
+      return own(p[0], p[1], p[2]);
+    };
+    const wide = shape.kind === "cone" || shape.kind === "cylinder" ? Math.max(1, shape.top || 0) : 1;
+    lo = [Infinity, Infinity, Infinity];
+    hi = [-Infinity, -Infinity, -Infinity];
+    for (const cx of [-hx * wide, hx * wide]) for (const cy of [-hy * wide, hy * wide]) for (const cz of [-hz, hz]) {
+      const p = world(cx, cy, cz);
+      for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
+    }
+  }
+  return {
+    cut: shape.op === "cut",
+    blend: shape.blend != null ? Number(shape.blend) : 1.2,
+    distance: distance,
+    lo: lo, hi: hi
+  };
+}
+
+// How far a point is from a box (0 inside it): a quick "is it even close?" check.
+function forgeBoxGap(x, y, z, lo, hi) {
+  const dx = Math.max(lo[0] - x, 0, x - hi[0]);
+  const dy = Math.max(lo[1] - y, 0, y - hi[1]);
+  const dz = Math.max(lo[2] - z, 0, z - hi[2]);
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+// ---------------------------------------------------------------------
+// 3. PHOTOS: find the object in a photo and measure it
+// ---------------------------------------------------------------------
+// Reads an <img> into a small grid: where the object is (its "mask"), how
+// far each spot is from the outline, and the light/dark detail.
+// tolerance: how different from the background a color must be (5–150).
+function forgeReadPhoto(img, tolerance) {
+  const most = 180;
+  const scale = Math.min(1, most / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+  const w = Math.max(8, Math.round((img.naturalWidth || img.width) * scale));
+  const h = Math.max(8, Math.round((img.naturalHeight || img.height) * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data;
+
+  // The background color = the middle value of the colors around the edge.
+  const edge = [[], [], []];
+  for (let x = 0; x < w; x++) for (const y of [0, h - 1]) for (let c = 0; c < 3; c++) edge[c].push(px[(y * w + x) * 4 + c]);
+  for (let y = 0; y < h; y++) for (const x of [0, w - 1]) for (let c = 0; c < 3; c++) edge[c].push(px[(y * w + x) * 4 + c]);
+  const bg = edge.map(function (list) { list.sort(function (a, b) { return a - b; }); return list[list.length >> 1]; });
+  const farFromBg = function (i) {
+    const dr = px[i * 4] - bg[0], dg = px[i * 4 + 1] - bg[1], db = px[i * 4 + 2] - bg[2];
+    return Math.sqrt(dr * dr + dg * dg + db * db) > tolerance || px[i * 4 + 3] < 30 && false;
+  };
+
+  // Flood in from the edges through background-colored pixels. Whatever the
+  // flood can't reach is the object (so white spots INSIDE it stay solid).
+  const isBg = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0, tail = 0;
+  const seed = function (i) { if (!isBg[i] && !farFromBg(i)) { isBg[i] = 1; queue[tail++] = i; } };
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  while (head < tail) {
+    const i = queue[head++], x = i % w, y = (i - x) / w;
+    if (x > 0) seed(i - 1);
+    if (x < w - 1) seed(i + 1);
+    if (y > 0) seed(i - w);
+    if (y < h - 1) seed(i + w);
+  }
+
+  // Keep only the biggest piece of the object (drops specks of dust).
+  const part = new Int32Array(w * h).fill(-1);
+  let best = -1, bestSize = 0, count = 0;
+  for (let start = 0; start < w * h; start++) {
+    if (isBg[start] || part[start] >= 0) continue;
+    head = 0; tail = 0; queue[tail++] = start; part[start] = count;
+    while (head < tail) {
+      const i = queue[head++], x = i % w, y = (i - x) / w;
+      const visit = function (j) { if (!isBg[j] && part[j] < 0) { part[j] = count; queue[tail++] = j; } };
+      if (x > 0) visit(i - 1);
+      if (x < w - 1) visit(i + 1);
+      if (y > 0) visit(i - w);
+      if (y < h - 1) visit(i + w);
+    }
+    if (tail > bestSize) { bestSize = tail; best = count; }
+    count++;
+  }
+  const mask = new Uint8Array(w * h);
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let i = 0; i < w * h; i++) {
+    if (part[i] === best && best >= 0) {
+      mask[i] = 1;
+      const x = i % w, y = (i - x) / w;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+  }
+  const coverage = bestSize / (w * h);
+
+  // Distance from the outline, in pixels (+ outside, - inside), "chamfer" style:
+  // two sweeps over the grid, each spot learning from its neighbors.
+  const distTo = function (wanted) {
+    const d = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) d[i] = mask[i] === wanted ? 0 : 1e6;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (x > 0) d[i] = Math.min(d[i], d[i - 1] + 1);
+      if (y > 0) d[i] = Math.min(d[i], d[i - w] + 1);
+      if (x > 0 && y > 0) d[i] = Math.min(d[i], d[i - w - 1] + 1.414);
+      if (x < w - 1 && y > 0) d[i] = Math.min(d[i], d[i - w + 1] + 1.414);
+    }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x;
+      if (x < w - 1) d[i] = Math.min(d[i], d[i + 1] + 1);
+      if (y < h - 1) d[i] = Math.min(d[i], d[i + w] + 1);
+      if (x < w - 1 && y < h - 1) d[i] = Math.min(d[i], d[i + w + 1] + 1.414);
+      if (x > 0 && y < h - 1) d[i] = Math.min(d[i], d[i + w - 1] + 1.414);
+    }
+    return d;
+  };
+  const toInside = distTo(1), toOutside = distTo(0);
+  const edgeDist = new Float32Array(w * h);
+  let deepest = 1;
+  for (let i = 0; i < w * h; i++) {
+    edgeDist[i] = mask[i] ? -(toOutside[i] - 0.5) : toInside[i] - 0.5;
+    if (mask[i]) deepest = Math.max(deepest, toOutside[i]);
+  }
+  // A tiny blur smooths the stair-steps of the pixels, so the carved sides come out smooth.
+  const smoothEdge = forgeBlur(edgeDist, w, h, 1);
+
+  // Light and dark: the fine detail (each spot minus its blurred neighborhood)
+  // plus a little of the overall brightness.
+  const gray = new Float32Array(w * h);
+  let sum = 0, n = 0;
+  for (let i = 0; i < w * h; i++) {
+    gray[i] = (0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2]) / 255;
+    if (mask[i]) { sum += gray[i]; n++; }
+  }
+  const mean = n ? sum / n : 0.5;
+  const blur = forgeBlur(gray, w, h, 5);
+  const detail = new Float32Array(w * h);
+  let peak = 1e-6;
+  for (let i = 0; i < w * h; i++) {
+    detail[i] = mask[i] ? (gray[i] - blur[i]) * 2.2 + (gray[i] - mean) * 0.6 : 0;
+    peak = Math.max(peak, Math.abs(detail[i]));
+  }
+  for (let i = 0; i < w * h; i++) detail[i] = forgeClamp(detail[i] / Math.min(peak, 0.5), -1, 1);
+  const smooth = forgeBlur(detail, w, h, 1);
+
+  return {
+    w: w, h: h, mask: mask, edgeDist: smoothEdge, detail: smooth, deepest: deepest,
+    box: { x0: x0, y0: y0, x1: x1, y1: y1 }, coverage: coverage, found: bestSize > 20 && coverage < 0.97, canvas: canvas
+  };
+}
+
+// A quick box blur (r pixels each way), done across then down.
+function forgeBlur(src, w, h, r) {
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    for (let k = -r; k <= r; k++) { const xx = x + k; if (xx >= 0 && xx < w) { s += src[y * w + xx]; n++; } }
+    tmp[y * w + x] = s / n;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    for (let k = -r; k <= r; k++) { const yy = y + k; if (yy >= 0 && yy < h) { s += tmp[yy * w + x]; n++; } }
+    out[y * w + x] = s / n;
+  }
+  return out;
+}
+
+// Paints the found outline on a little canvas so you can check it.
+function forgeDrawMask(canvas, photo) {
+  canvas.width = photo.w; canvas.height = photo.h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(photo.canvas, 0, 0);
+  const image = ctx.getImageData(0, 0, photo.w, photo.h);
+  for (let i = 0; i < photo.w * photo.h; i++) {
+    if (!photo.mask[i]) {
+      image.data[i * 4] = image.data[i * 4] * 0.25 + 40;
+      image.data[i * 4 + 1] = image.data[i * 4 + 1] * 0.25 + 20;
+      image.data[i * 4 + 2] = image.data[i * 4 + 2] * 0.25 + 60;
+    } else if (Math.abs(photo.edgeDist[i]) < 1) {
+      image.data[i * 4] = 255; image.data[i * 4 + 1] = 200; image.data[i * 4 + 2] = 40;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+// Reads a value from a photo grid at a spot between pixels (blends the 4 nearest).
+function forgeSample(grid, w, h, u, v) {
+  const x = forgeClamp(u, 0, w - 1.001), y = forgeClamp(v, 0, h - 1.001);
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const i = iy * w + ix;
+  return (grid[i] * (1 - fx) + grid[i + 1] * fx) * (1 - fy) + (grid[i + w] * (1 - fx) + grid[i + w + 1] * fx) * fy;
+}
+
+// Places a photo over the model: the object's outline is stretched to the
+// model's height and centered on it. "across" is x for the front photo and
+// y for the side photo. Returns a function giving the outline distance and
+// the detail, in mm, at any (across, z).
+function forgeFitPhoto(photo, center, height) {
+  const b = photo.box;
+  const mmPerPx = height / Math.max(1, b.y1 - b.y0 + 1);
+  const midU = (b.x0 + b.x1 + 1) / 2;
+  return {
+    mmPerPx: mmPerPx,
+    halfWidth: (b.x1 - b.x0 + 1) / 2 * mmPerPx,
+    deepest: photo.deepest * mmPerPx,
+    at: function (across, z) {
+      const u = (across - center) / mmPerPx + midU - 0.5;
+      const v = (b.y1 + 0.5) - z / mmPerPx;
+      let d = forgeSample(photo.edgeDist, photo.w, photo.h, u, v);
+      const outU = Math.max(0, -u, u - (photo.w - 1)), outV = Math.max(0, -v, v - (photo.h - 1));
+      d += Math.sqrt(outU * outU + outV * outV);
+      return { edge: d * mmPerPx, detail: forgeSample(photo.detail, photo.w, photo.h, u, v) };
+    }
+  };
+}
+
+// ---------------------------------------------------------------------
+// 4. BUILDING: shapes + photo → a closed skin of triangles
+// ---------------------------------------------------------------------
+// options: { detail (grid steps on the longest side), size (mm, longest side),
+//   base (bool), front, side (photos from forgeReadPhoto or null),
+//   carve (0–1), puff (bool), puffDepth (mm), relief (mm), flip (bool) }
+function forgeBuild(shapeList, options) {
+  const started = Date.now();
+  const puffing = !!(options.puff && options.front);
+  const compiled = shapeList.filter(function (s) { return !(puffing && s.clay); }).map(forgeCompile);
+  const adds = compiled.filter(function (s) { return !s.cut; });
+  // The model's box (before any photo), from the shapes that add material.
+  const lo = [Infinity, Infinity, 0], hi = [-Infinity, -Infinity, -Infinity];
+  for (const s of adds) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], s.lo[i]); hi[i] = Math.max(hi[i], s.hi[i]); }
+  if (!adds.length) { lo[0] = -15; lo[1] = -10; hi[0] = 15; hi[1] = 10; hi[2] = 40; }
+  lo[2] = 0;
+  hi[2] = Math.max(hi[2], 2);
+  const center = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+  const modelH = hi[2];
+
+  const front = options.front ? forgeFitPhoto(options.front, center[0], modelH) : null;
+  const side = options.side ? forgeFitPhoto(options.side, center[1], modelH) : null;
+  const carve = forgeClamp(Number(options.carve) || 0, 0, 1);
+  const relief = (Number(options.relief) || 0) * (options.flip ? -1 : 1);
+  const puff = !!(options.puff && front);
+  const puffHalf = Math.max(1, Number(options.puffDepth) || 20) / 2;
+
+  // Room for everything: the shapes, the puffed photo, and a little margin.
+  const gLo = lo.slice(), gHi = hi.slice();
+  if (front) {
+    gLo[0] = Math.min(gLo[0], center[0] - front.halfWidth); gHi[0] = Math.max(gHi[0], center[0] + front.halfWidth);
+  }
+  if (puff) { gLo[1] = Math.min(gLo[1], center[1] - puffHalf); gHi[1] = Math.max(gHi[1], center[1] + puffHalf); }
+  if (side) {
+    gLo[1] = Math.min(gLo[1], center[1] - side.halfWidth); gHi[1] = Math.max(gHi[1], center[1] + side.halfWidth);
+  }
+
+  // The stand: a round base under everything.
+  let baseR = 0;
+  const baseH = 3;
+  if (options.base) {
+    baseR = Math.max(12.5, Math.ceil(Math.max(gHi[0] - gLo[0], gHi[1] - gLo[1]) / 2 + 2));
+    gLo[0] = Math.min(gLo[0], center[0] - baseR); gHi[0] = Math.max(gHi[0], center[0] + baseR);
+    gLo[1] = Math.min(gLo[1], center[1] - baseR); gHi[1] = Math.max(gHi[1], center[1] + baseR);
+    gLo[2] = -baseH;
+  }
+  const longest = Math.max(gHi[0] - gLo[0], gHi[1] - gLo[1], gHi[2] - gLo[2]);
+  const steps = Math.max(24, Math.min(200, Math.round(options.detail) || 90));
+  const cell = longest / steps;
+  const pad = 2 * cell + Math.abs(relief) + 1;
+  for (let i = 0; i < 3; i++) { gLo[i] -= pad; gHi[i] += pad; }
+  const floor = options.base ? -baseH : 0;
+  const nx = Math.ceil((gHi[0] - gLo[0]) / cell) + 1;
+  const ny = Math.ceil((gHi[1] - gLo[1]) / cell) + 1;
+  const nz = Math.ceil((gHi[2] - gLo[2]) / cell) + 1;
+  const skip = cell * 2;
+
+  // How far is any point from the finished model's surface? (negative = inside)
+  const field = function (x, y, z) {
+    let d = Infinity;
+    for (let i = 0; i < compiled.length; i++) {
+      const s = compiled[i];
+      const gap = forgeBoxGap(x, y, z, s.lo, s.hi);
+      if (s.cut) {
+        if (gap > s.blend + skip || d === Infinity) continue;
+        const c = s.distance(x, y, z);
+        d = -forgeSmoothMin(-d, c, s.blend * 0.5);
+      } else {
+        if (gap >= d + s.blend) continue;    // too far away to make any difference
+        d = d === Infinity ? s.distance(x, y, z) : forgeSmoothMin(d, s.distance(x, y, z), s.blend);
+      }
+    }
+    if (z > 0) {
+      if (front) {
+        const f = front.at(x, z);
+        if (puff) {
+          // The photo "puffed up" like a pillow: thickest in the middle of the outline.
+          const inside = forgeClamp(-f.edge / Math.max(1, front.deepest), 0, 1);
+          const half = puffHalf * Math.sqrt(inside);
+          const pillow = Math.max(f.edge, Math.abs(y - center[1]) - half);
+          d = d === Infinity ? pillow : forgeSmoothMin(d, pillow, 1);
+        }
+        if (carve > 0 && d !== Infinity) d += carve * (Math.max(d, f.edge) - d);
+        if (relief && d !== Infinity) {
+          // Only the front half gets the photo's detail pressed into it.
+          const facing = forgeClamp((center[1] - y) / Math.max(4, (hi[1] - lo[1]) * 0.35), 0, 1);
+          d -= relief * f.detail * facing;
+        }
+      }
+      if (side && carve > 0 && d !== Infinity) {
+        const s = side.at(y, z);
+        d += carve * (Math.max(d, s.edge) - d);
+      }
+    }
+    if (baseR) {
+      const dx = x - center[0], dy = y - center[1];
+      const disc = Math.max(Math.sqrt(dx * dx + dy * dy) - baseR, z, -baseH - z);
+      d = Math.min(d, disc);
+    }
+    if (d === Infinity) d = 1e3;
+    return Math.max(d, floor - z);           // a flat bottom so it sits on the printer bed
+  };
+
+  // Sample the field at every grid point.
+  const values = new Float32Array(nx * ny * nz);
+  for (let k = 0; k < nz; k++) {
+    const z = gLo[2] + k * cell;
+    for (let j = 0; j < ny; j++) {
+      const y = gLo[1] + j * cell;
+      let row = (k * ny + j) * nx;
+      for (let i = 0; i < nx; i++) values[row++] = field(gLo[0] + i * cell, y, z);
+    }
+  }
+  let tris = forgeSurfaceNets(values, nx, ny, nz, gLo, cell);
+
+  // Scale it so the longest side is the size asked for, centered, resting on z = 0.
+  const box = measureModel(tris);
+  const scale = tris.length ? (Number(options.size) || 50) / Math.max(box.size[0], box.size[1], box.size[2]) : 1;
+  const mx = (box.min[0] + box.max[0]) / 2, my = (box.min[1] + box.max[1]) / 2, mz = box.min[2];
+  const moved = new Map();
+  const place = function (p) {
+    let q = moved.get(p);
+    if (!q) { q = [(p[0] - mx) * scale, (p[1] - my) * scale, (p[2] - mz) * scale]; moved.set(p, q); }
+    return q;
+  };
+  tris = tris.map(function (t) { return [place(t[0]), place(t[1]), place(t[2])]; });
+  return { tris: tris, seconds: (Date.now() - started) / 1000, steps: steps, found: !!tris.length };
+}
+
+// "Surface nets": every grid cube the surface passes through gets one point
+// (the average of where the surface crosses its edges). Each grid edge that
+// the surface crosses is shared by 4 cubes; their 4 points make a little
+// square of skin, cut into 2 triangles. The result is a closed skin.
+function forgeSurfaceNets(values, nx, ny, nz, origin, cell) {
+  const at = function (i, j, k) { return values[(k * ny + j) * nx + i]; };
+  const cx = nx - 1, cy = ny - 1, cz = nz - 1;
+  const point = new Array(cx * cy * cz);
+  const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+  const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const v = new Float32Array(8);
+  for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+    let inside = 0;
+    for (let c = 0; c < 8; c++) {
+      v[c] = at(i + corners[c][0], j + corners[c][1], k + corners[c][2]);
+      if (v[c] < 0) inside++;
+    }
+    if (inside === 0 || inside === 8) continue;
+    let sx = 0, sy = 0, sz = 0, n = 0;
+    for (const e of edges) {
+      const a = v[e[0]], b = v[e[1]];
+      if ((a < 0) === (b < 0)) continue;
+      const t = a / (a - b);
+      const ca = corners[e[0]], cb = corners[e[1]];
+      sx += ca[0] + (cb[0] - ca[0]) * t; sy += ca[1] + (cb[1] - ca[1]) * t; sz += ca[2] + (cb[2] - ca[2]) * t;
+      n++;
+    }
+    point[(k * cy + j) * cx + i] = [origin[0] + (i + sx / n) * cell, origin[1] + (j + sy / n) * cell, origin[2] + (k + sz / n) * cell];
+  }
+  const cellPoint = function (i, j, k) { return point[(k * cy + j) * cx + i]; };
+  const tris = [];
+  // The 4 points are listed going around the edge, so the square faces one
+  // fixed way; "reverse" turns it round so it faces out of the model.
+  const quad = function (a, b, c, d, reverse) {
+    if (!a || !b || !c || !d) return;
+    if (reverse) tris.push([a, c, b], [a, d, c]);
+    else tris.push([a, b, c], [a, c, d]);
+  };
+  for (let k = 1; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 0; i < cx; i++) {
+    const a = at(i, j, k), b = at(i + 1, j, k);          // an edge along x
+    if ((a < 0) === (b < 0)) continue;
+    quad(cellPoint(i, j - 1, k - 1), cellPoint(i, j, k - 1), cellPoint(i, j, k), cellPoint(i, j - 1, k), !(a < 0));
+  }
+  for (let k = 1; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 1; i < cx; i++) {
+    const a = at(i, j, k), b = at(i, j + 1, k);          // an edge along y
+    if ((a < 0) === (b < 0)) continue;
+    quad(cellPoint(i - 1, j, k - 1), cellPoint(i, j, k - 1), cellPoint(i, j, k), cellPoint(i - 1, j, k), a < 0);
+  }
+  for (let k = 0; k < cz; k++) for (let j = 1; j < cy; j++) for (let i = 1; i < cx; i++) {
+    const a = at(i, j, k), b = at(i, j, k + 1);          // an edge along z
+    if ((a < 0) === (b < 0)) continue;
+    quad(cellPoint(i - 1, j - 1, k), cellPoint(i, j - 1, k), cellPoint(i, j, k), cellPoint(i - 1, j, k), !(a < 0));
+  }
+  return tris;
+}
+
+// ---------------------------------------------------------------------
+// 5. PREVIEW: paints the model on a canvas (no 3D library needed)
+// ---------------------------------------------------------------------
+// Every triangle is turned, tilted and flattened onto the screen, then the
+// far ones are painted first and the near ones on top ("painter's method").
+// colors: { model: [r, g, b], shadow: [r, g, b], grid: "css color" }
+function drawModel(canvas, tris, angle, colors) {
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  if (!tris.length) return;
+  colors = colors || {};
+  const base = colors.model || [255, 122, 69];
+  const dark = colors.shadow || [40, 30, 60];
+
+  const box = measureModel(tris);
+  const center = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
+  const extent = Math.max(box.size[0], box.size[1], box.size[2]) || 1;
+  const zoom = (Math.min(w, h) * 0.78) / extent;
+  const tilt = 0.38;
+  const cosA = Math.cos(angle), sinA = Math.sin(angle);
+  const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+  const project = function (p) {
+    const x = p[0] - center[0], y = p[1] - center[1], z = p[2] - center[2];
+    const rx = x * cosA - y * sinA;
+    const ry = x * sinA + y * cosA;
+    return [rx, z * cosT + ry * sinT, ry * cosT - z * sinT];
+  };
+  const toScreen = function (q) { return [w / 2 + q[0] * zoom, h / 2 + h * 0.04 - q[1] * zoom]; };
+
+  // The printer bed: a grid of 10 mm squares under the model.
+  if (colors.grid) {
+    ctx.strokeStyle = colors.grid;
+    ctx.lineWidth = 1;
+    const reach = Math.ceil(extent * 0.9 / 10) * 10;
+    for (let g = -reach; g <= reach; g += 10) {
+      for (const line of [[[g, -reach], [g, reach]], [[-reach, g], [reach, g]]]) {
+        const a = toScreen(project([center[0] + line[0][0], center[1] + line[0][1], box.min[2]]));
+        const b = toScreen(project([center[0] + line[1][0], center[1] + line[1][1], box.min[2]]));
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+    }
+  }
+
+  const light = vNormalize([-0.45, 0.65, 0.75]);
+  const faces = [];
+  for (const t of tris) {
+    const a = project(t[0]), b = project(t[1]), c = project(t[2]);
+    const n = vNormalize(vCross(vSub(c, a), vSub(b, a)));
+    if (n[2] > 0.0001) continue;
+    const diffuse = Math.max(0, vDot([n[0], n[1], -n[2]], light));
+    const rim = Math.pow(1 - Math.abs(n[2]), 3) * 0.35;      // a soft glow on the edges
+    faces.push({ a: a, b: b, c: c, depth: (a[2] + b[2] + c[2]) / 3, light: Math.min(1, 0.18 + 0.82 * diffuse + rim) });
+  }
+  faces.sort(function (f, g) { return g.depth - f.depth; });
+  for (const f of faces) {
+    const mix = function (i) { return Math.round(dark[i] + (base[i] - dark[i]) * f.light); };
+    ctx.fillStyle = "rgb(" + mix(0) + "," + mix(1) + "," + mix(2) + ")";
+    const a = toScreen(f.a), b = toScreen(f.b), c = toScreen(f.c);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.stroke();
+  }
+}

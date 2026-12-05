@@ -1,0 +1,185 @@
+/* =====================================================================
+   PRINT FORGE: the look
+   A bright "maker workshop" style: paper-white cards, a dark blueprint
+   window for the 3D model, orange and teal accents.
+   All colors are "variables" (--name) so dark mode can swap them at once.
+   ===================================================================== */
+:root {
+  --bg: #eef1f6;
+  --card: #ffffff;
+  --ink: #18202e;
+  --soft: #5b6578;
+  --line: #d9dee8;
+  --orange: #ff6a3d;
+  --orange-dark: #e5522a;
+  --teal: #10a89e;
+  --teal-soft: #dff5f2;
+  --cut: #fff0eb;
+  --blueprint: #13233f;
+  --blueprint-line: rgba(120, 180, 255, 0.16);
+  --radius: 16px;
+  --shadow: 0 1px 2px rgba(20, 30, 50, 0.06), 0 8px 24px rgba(20, 30, 50, 0.07);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f141d;
+    --card: #182030;
+    --ink: #eef2f8;
+    --soft: #9aa6ba;
+    --line: #2a3447;
+    --teal-soft: #123a3a;
+    --cut: #3a2420;
+    --blueprint: #0b1628;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--teal); }
+
+/* ----- top bar ----- */
+.topbar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.logo { width: 38px; height: 38px; flex: none; }
+.brand { font-weight: 800; font-size: 1.25rem; letter-spacing: -0.02em; }
+.brand span { color: var(--orange); }
+.tagline { color: var(--soft); font-size: 0.9rem; margin-left: auto; }
+
+/* ----- big welcome ----- */
+.hero { max-width: 1180px; margin: 28px auto 8px; padding: 0 20px; }
+.hero h1 { font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.15; margin: 0 0 8px; letter-spacing: -0.03em; }
+.hero h1 em { font-style: normal; color: var(--orange); }
+.hero p { margin: 0; color: var(--soft); max-width: 640px; }
+
+.wish {
+  display: flex; gap: 10px; margin-top: 18px;
+  background: var(--card); padding: 8px; border-radius: 999px;
+  box-shadow: var(--shadow); border: 2px solid transparent;
+  max-width: 720px;
+}
+.wish:focus-within { border-color: var(--orange); }
+.wish input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 1.1rem; padding: 8px 14px; color: var(--ink);
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.chip {
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.9rem; cursor: pointer;
+}
+.chip:hover { border-color: var(--teal); color: var(--teal); }
+.note { color: var(--soft); font-size: 0.92rem; margin: 8px 0 0; }
+.note.good::before { content: "✓ "; color: var(--teal); font-weight: 800; }
+
+/* ----- buttons ----- */
+.btn {
+  border: 0; border-radius: 999px; padding: 10px 20px; cursor: pointer;
+  font: inherit; font-weight: 700; color: #fff; background: var(--orange);
+  transition: transform 0.1s, background 0.2s;
+}
+.btn:hover { background: var(--orange-dark); }
+.btn:active { transform: scale(0.97); }
+.btn.big { width: 100%; padding: 14px 20px; font-size: 1.05rem; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: 600; }
+.btn.ghost:hover { border-color: var(--teal); color: var(--teal); }
+.btn.small { padding: 6px 12px; font-size: 0.85rem; }
+
+/* ----- the two columns ----- */
+.workbench {
+  max-width: 1180px; margin: 20px auto 40px; padding: 0 20px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 20px; align-items: start;
+}
+.steps { display: grid; gap: 20px; min-width: 0; }
+.viewer { position: sticky; top: 16px; order: 2; }
+@media (max-width: 900px) {
+  .workbench { grid-template-columns: minmax(0, 1fr); }
+  .viewer { position: static; order: -1; }   /* on phones the model comes first */
+}
+
+.card {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 20px; min-width: 0;
+}
+.card h2 { margin: 0 0 6px; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+.step {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--teal-soft); color: var(--teal); font-size: 0.9rem; font-weight: 800;
+}
+.hint { color: var(--soft); font-size: 0.9rem; margin: 6px 0; }
+
+/* ----- the 3D window ----- */
+.stage {
+  position: relative; border-radius: 12px; overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(80, 140, 255, 0.18), transparent 60%),
+    linear-gradient(var(--blueprint-line) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, var(--blueprint-line) 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--blueprint);
+}
+.stage canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; touch-action: none; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.badge {
+  position: absolute; left: 12px; top: 12px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12); color: #dfe9ff; font-size: 0.8rem; backdrop-filter: blur(4px);
+}
+.turnbar { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+.turnbar input { flex: 1; }
+.settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.field { display: grid; gap: 4px; font-size: 0.85rem; color: var(--soft); }
+.field input, .field select, select {
+  font: inherit; font-size: 0.95rem; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; width: 100%;
+}
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.92rem; margin: 8px 0; }
+input[type=range] { accent-color: var(--orange); }
+input[type=checkbox] { accent-color: var(--teal); width: 18px; height: 18px; }
+.info { font-size: 0.85rem; color: var(--soft); margin: 8px 0 12px; }
+
+/* ----- shape editor ----- */
+.shape {
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0;
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
+}
+.shape.cut { background: var(--cut); }
+.shape select { width: auto; padding: 5px 8px; }
+.group { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 0.8rem; color: var(--soft); }
+.group b { color: var(--ink); font-size: 0.8rem; margin-right: 2px; }
+.group input {
+  width: 54px; font: inherit; font-size: 0.85rem; padding: 4px 6px; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+}
+.addbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+details > summary { cursor: pointer; font-weight: 700; }
+
+/* ----- photos ----- */
+.photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 12px 0; }
+.drop {
+  border: 2px dashed var(--line); border-radius: 12px; padding: 14px; text-align: center;
+  display: grid; gap: 6px; justify-items: center; color: var(--soft); font-size: 0.9rem; cursor: pointer;
+}
+.drop:hover { border-color: var(--teal); }
+.drop strong { color: var(--ink); }
+.drop input { display: none; }
+.drop canvas { max-width: 100%; max-height: 200px; border-radius: 8px; }
+.sliders { display: grid; gap: 10px; }
+.sliders label { display: grid; gap: 2px; font-size: 0.9rem; }
+.sliders output { color: var(--orange); font-weight: 700; }
+
+.tips p { margin: 6px 0; font-size: 0.9rem; }
+.hidden { display: none !important; }
+footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10px 20px 40px; }
+@media (max-width: 520px) {
+  .tagline { display: none; }
+  .wish { border-radius: 16px; flex-direction: column; }
+  .settings { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#ff6a3d"/>
+  <!-- a little cube being printed: three faces, plus print lines -->
+  <path d="M32 12 50 22 32 32 14 22Z" fill="#fff"/>
+  <path d="M14 22 32 32V52L14 42Z" fill="#ffd9cc"/>
+  <path d="M50 22 32 32V52L50 42Z" fill="#13233f"/>
+  <path d="M17 30 29 36M17 35 29 41M17 40 29 46" stroke="#ff6a3d" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="32" cy="22" r="3.5" fill="#10a89e"/>
+</svg>

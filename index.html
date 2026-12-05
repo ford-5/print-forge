@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Print Forge</title>
+  <meta name="description" content="Type what you want to 3D print. It's built from shapes, sculpted from a real photo, and saved as an STL file. Free, in your browser.">
+  <meta name="theme-color" content="#ff6a3d">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <header class="topbar">
+    <img class="logo" src="logo.svg" alt="">
+    <div class="brand">Print<span>Forge</span></div>
+    <div class="tagline">Type it. Shape it. Print it.</div>
+  </header>
+
+  <section class="hero">
+    <h1>What do you want to <em>3D print</em>?</h1>
+    <p>Type anything. It gets built from simple shapes, then you can sculpt it with a real photo and download a file for your 3D printer.</p>
+    <div class="wish">
+      <input id="wish" type="text" maxlength="80" placeholder="a dragon with a crown" aria-label="What do you want to make?">
+      <button class="btn" id="makeBtn">Make it</button>
+    </div>
+    <div class="chips" id="ideas"></div>
+    <p id="wishNote" class="note"></p>
+  </section>
+
+  <main class="workbench">
+    <!-- ===== the 3D window and the download ===== -->
+    <aside class="viewer card">
+      <div class="stage">
+        <span class="badge" id="forgeStatus">Building…</span>
+        <canvas id="preview" width="720" height="720" aria-label="3D preview of the model (drag to turn it)"></canvas>
+      </div>
+      <div class="turnbar">
+        <button class="btn ghost small" id="spinBtn">⏸ Stop</button>
+        <input id="turn" type="range" min="0" max="360" value="20" aria-label="Turn the model">
+      </div>
+      <div class="settings">
+        <label class="field">Size (longest side, mm) <input type="number" id="size" min="10" max="250" value="50"></label>
+        <label class="field">Detail
+          <select id="detail">
+            <option value="60">Quick</option>
+            <option value="100" selected>Normal</option>
+            <option value="150">Fine (slower)</option>
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="base"> Stand it on a round base</label>
+      <p id="sizeInfo" class="info"></p>
+      <button class="btn big" id="downloadBtn">⬇ Download STL file</button>
+    </aside>
+
+    <div class="steps">
+      <!-- ===== sculpt with a photo ===== -->
+      <section class="card">
+        <h2><span class="step">1</span> Sculpt it from a real photo</h2>
+        <p class="hint">Use a photo of the real thing on a <strong>plain background</strong> (a wall, a table, a sheet of paper). The outline is found for you (yellow line), the model is carved to match, and the photo's light and dark parts are pressed into the front. Photos stay on your device and are never uploaded.</p>
+        <div class="photos">
+          <label class="drop">
+            <span>📷</span><strong>Front photo</strong><span>tap to choose</span>
+            <input type="file" id="frontFile" accept="image/*">
+            <canvas id="frontMask" class="hidden"></canvas>
+          </label>
+          <label class="drop">
+            <span>📐</span><strong>Side photo</strong><span>optional, facing left</span>
+            <input type="file" id="sideFile" accept="image/*">
+            <canvas id="sideMask" class="hidden"></canvas>
+          </label>
+        </div>
+        <div class="addbar">
+          <button class="btn ghost small hidden" id="frontClear">✖ Remove front photo</button>
+          <button class="btn ghost small hidden" id="sideClear">✖ Remove side photo</button>
+        </div>
+        <p id="photoNote" class="note"></p>
+        <div class="sliders">
+          <label>How picky about the background <output id="tolValue"></output><input type="range" id="tolerance" min="10" max="150" value="55"></label>
+          <label>Carve to the photo's outline <output id="carveValue"></output><input type="range" id="carve" min="0" max="100" value="100"></label>
+          <label>Surface detail from the photo <output id="reliefValue"></output><input type="range" id="relief" min="0" max="30" value="8"></label>
+          <label class="check"><input type="checkbox" id="flip"> Dark parts stick out (instead of light parts)</label>
+          <label class="check"><input type="checkbox" id="puff"> Puff the photo up into a solid shape</label>
+          <label>Puffed thickness <output id="puffValue"></output><input type="range" id="puffDepth" min="4" max="60" value="22"></label>
+        </div>
+      </section>
+
+      <!-- ===== the shapes ===== -->
+      <section class="card">
+        <h2><span class="step">2</span> Change the shapes</h2>
+        <p class="hint">Every model is made of simple shapes that melt together. <strong>Add</strong> shapes stick on, <strong>Cut</strong> shapes carve a hole (like the inside of a mug). Change any number and it rebuilds. x = left/right, y = front/back (minus is the front), z = up, in millimeters.</p>
+        <details id="shapeBox">
+          <summary>Show the <span id="shapeCount">0 shapes</span></summary>
+          <div id="shapeList"></div>
+        </details>
+        <div class="addbar">
+          <button class="btn ghost small" data-add="ball">+ Ball</button>
+          <button class="btn ghost small" data-add="box">+ Box</button>
+          <button class="btn ghost small" data-add="cylinder">+ Cylinder</button>
+          <button class="btn ghost small" data-add="cone">+ Cone</button>
+          <button class="btn ghost small" data-add="rod">+ Rod</button>
+          <button class="btn ghost small" data-add="ring">+ Ring</button>
+        </div>
+      </section>
+
+      <!-- ===== help ===== -->
+      <section class="card tips">
+        <h2><span class="step">3</span> Print it</h2>
+        <p>1. Open the .stl file in your printer's software (the "slicer"): Bambu Studio, PrusaSlicer, Cura or Orca Slicer.</p>
+        <p>2. Turn on <strong>supports</strong> ("tree" or "organic" if you have them) for wings, arms and anything hanging in the air.</p>
+        <p>3. Flat things (swords, keys, stars, coins) are made lying down, ready to print.</p>
+        <p>4. Small and detailed? Use 0.08 to 0.12 mm layers, or make it bigger.</p>
+        <p>5. Extra words change things: <em>tall, fat, flat, long</em>, and <em>with wings, horns, a crown, a hat, a sword, a shield, a cape</em>.</p>
+        <details>
+          <summary>Everything Print Forge knows how to make</summary>
+          <p class="hint" id="allNames"></p>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer>Print Forge · made in your browser, nothing is uploaded</footer>
+
+  <script src="forge3d.js"></script>
+  <script>
+    const el = function (id) { return document.getElementById(id); };
+
+    let shapes = [];        // the shape list being edited
+    let model = [];         // the finished triangles
+    let wishName = "";
+    let angle = 20 * Math.PI / 180;
+    let spinning = true;
+    const photos = { front: null, side: null };
+    const photoImages = { front: null, side: null };
+    const MODEL_COLORS = { model: [255, 128, 82], shadow: [36, 28, 70], grid: "rgba(140, 190, 255, 0.22)" };
+
+    // =====================================================================
+    // 1. WISHES
+    // =====================================================================
+    const IDEAS = ["🐉 a dragon", "🧙 a wizard", "🏰 a castle", "🐱 a cat", "☕ a mug", "💰 a treasure chest", "🗡️ a sword", "🍄 a mushroom", "🦉 an owl", "🚀 a rocket", "💀 a skull", "⛄ a snowman"];
+
+    function makeWish(text) {
+      const recipe = forgeRecipe(text);
+      shapes = recipe.shapes;
+      wishName = recipe.name || "model";
+      el("wishNote").textContent = recipe.note || ("Built a " + recipe.name + " from " + shapes.length + " shapes. Add a photo to sculpt it like the real thing.");
+      el("wishNote").classList.toggle("good", !recipe.note);
+      el("base").checked = !!(FORGE_PEOPLE[recipe.name] || FORGE_ANIMALS[recipe.name]);
+      el("puff").checked = !recipe.name;     // no recipe: the photo itself becomes the shape
+      drawShapeList();
+      rebuildSoon(0);
+    }
+
+    // =====================================================================
+    // 2. THE SHAPE EDITOR
+    // =====================================================================
+    const KIND_NAMES = { ball: "⚪ Ball", box: "🟧 Box", cylinder: "🥫 Cylinder", cone: "🔺 Cone", rod: "🦴 Rod", ring: "⭕ Ring" };
+
+    function numberBox(label, value, onChange) {
+      const wrap = document.createElement("label");
+      wrap.append(label + " ");
+      const input = document.createElement("input");
+      input.type = "number";
+      input.step = "0.5";
+      input.value = String(Math.round(value * 10) / 10);
+      input.addEventListener("input", function () {
+        const n = Number(input.value);
+        if (isFinite(n)) { onChange(n); rebuildSoon(); }
+      });
+      wrap.append(input);
+      return wrap;
+    }
+
+    function group(title, parts) {
+      const g = document.createElement("span");
+      g.className = "group";
+      if (title) {
+        const t = document.createElement("b");
+        t.textContent = title;
+        g.append(t);
+      }
+      for (const p of parts) g.append(p);
+      return g;
+    }
+
+    function drawShapeList() {
+      const list = el("shapeList");
+      list.textContent = "";
+      el("shapeCount").textContent = shapes.length + " shapes";
+      shapes.forEach(function (shape, index) {
+        const row = document.createElement("div");
+        row.className = "shape" + (shape.op === "cut" ? " cut" : "");
+
+        const kind = document.createElement("select");
+        for (const k in KIND_NAMES) kind.append(new Option(KIND_NAMES[k], k));
+        kind.value = shape.kind;
+        kind.addEventListener("change", function () {
+          shape.kind = kind.value;
+          if (shape.kind === "rod" && !shape.to) shape.to = [shape.at[0], shape.at[1], shape.at[2] + 10];
+          drawShapeList();
+          rebuildSoon();
+        });
+        const op = document.createElement("select");
+        op.append(new Option("Add", "add"), new Option("Cut", "cut"));
+        op.value = shape.op;
+        op.addEventListener("change", function () { shape.op = op.value; drawShapeList(); rebuildSoon(); });
+        row.append(kind, op);
+
+        const set = function (list, i) { return function (n) { list[i] = n; }; };
+        if (shape.kind === "rod") {
+          shape.to = shape.to || [shape.at[0], shape.at[1], shape.at[2] + 10];
+          row.append(group("from", [numberBox("x", shape.at[0], set(shape.at, 0)), numberBox("y", shape.at[1], set(shape.at, 1)), numberBox("z", shape.at[2], set(shape.at, 2))]));
+          row.append(group("to", [numberBox("x", shape.to[0], set(shape.to, 0)), numberBox("y", shape.to[1], set(shape.to, 1)), numberBox("z", shape.to[2], set(shape.to, 2))]));
+          row.append(group("thick", [numberBox("start", shape.size[0], set(shape.size, 0)), numberBox("end", shape.size[1], set(shape.size, 1))]));
+        } else {
+          row.append(group("middle", [numberBox("x", shape.at[0], set(shape.at, 0)), numberBox("y", shape.at[1], set(shape.at, 1)), numberBox("z", shape.at[2], set(shape.at, 2))]));
+          if (shape.kind === "ring") {
+            row.append(group("size", [numberBox("across", shape.size[0], function (n) { shape.size[0] = n; shape.size[1] = n; }), numberBox("thick", shape.size[2], set(shape.size, 2))]));
+          } else {
+            row.append(group("size", [numberBox("wide", shape.size[0], set(shape.size, 0)), numberBox("deep", shape.size[1], set(shape.size, 1)), numberBox("tall", shape.size[2], set(shape.size, 2))]));
+          }
+          row.append(group("turn°", [
+            numberBox("spin", shape.turn || 0, function (n) { shape.turn = n; }),
+            numberBox("tip", shape.tip || 0, function (n) { shape.tip = n; }),
+            numberBox("roll", shape.roll || 0, function (n) { shape.roll = n; })
+          ]));
+        }
+        row.append(group("", [numberBox("melt", shape.blend != null ? shape.blend : 1.2, function (n) { shape.blend = Math.max(0, n); })]));
+
+        const remove = document.createElement("button");
+        remove.className = "btn ghost small";
+        remove.textContent = "🗑";
+        remove.title = "Remove this shape";
+        remove.addEventListener("click", function () { shapes.splice(index, 1); drawShapeList(); rebuildSoon(); });
+        row.append(remove);
+        list.append(row);
+      });
+    }
+
+    function addShape(kind) {
+      const top = shapes.reduce(function (m, s) { return Math.max(m, s.at[2]); }, 0);
+      const s = kind === "rod" ? fRod([0, 0, top], [0, 0, top + 12], 4) :
+        kind === "ring" ? fRing(0, 0, top + 5, 16, 3) :
+        forgeShape(kind, [0, 0, top + 5], [10, 10, 10]);
+      shapes.push(s);
+      el("shapeBox").open = true;
+      drawShapeList();
+      rebuildSoon();
+    }
+
+    // =====================================================================
+    // 3. PHOTOS
+    // =====================================================================
+    function loadPhoto(which, file) {
+      if (!file) return;
+      const img = new Image();
+      img.onload = function () {
+        photoImages[which] = img;
+        readPhotos();
+        URL.revokeObjectURL(img.src);
+      };
+      img.onerror = function () { el("photoNote").textContent = "⚠️ That file couldn't be opened as a picture."; };
+      img.src = URL.createObjectURL(file);
+    }
+
+    function readPhotos() {
+      const notes = [];
+      for (const which of ["front", "side"]) {
+        const img = photoImages[which];
+        const canvas = el(which + "Mask");
+        if (!img) {
+          photos[which] = null;
+          canvas.classList.add("hidden");
+          el(which + "Clear").classList.add("hidden");
+          continue;
+        }
+        const photo = forgeReadPhoto(img, Number(el("tolerance").value));
+        photos[which] = photo.found ? photo : null;
+        forgeDrawMask(canvas, photo);
+        canvas.classList.remove("hidden");
+        el(which + "Clear").classList.remove("hidden");
+        if (!photo.found) notes.push("⚠️ Couldn't find the object in the " + which + " photo. Try the \"picky\" slider, or a plainer background.");
+      }
+      const good = !notes.length && (photos.front || photos.side);
+      el("photoNote").textContent = notes.join(" ") || (good ? "Outline found (yellow line). If it's wrong, move the \"picky\" slider." : "");
+      el("photoNote").classList.toggle("good", !!good);
+      rebuildSoon(0);
+    }
+
+    function showSliderValues() {
+      el("tolValue").textContent = el("tolerance").value;
+      el("carveValue").textContent = el("carve").value + "%";
+      el("reliefValue").textContent = (Number(el("relief").value) / 10).toFixed(1) + " mm";
+      el("puffValue").textContent = el("puffDepth").value + " mm";
+    }
+
+    // =====================================================================
+    // 4. BUILDING AND SHOWING
+    // =====================================================================
+    let rebuildTimer = 0;
+    function rebuildSoon(wait) {
+      clearTimeout(rebuildTimer);
+      el("forgeStatus").textContent = "⏳ Building…";
+      // A short wait lets "Building…" show, and skips rebuilding on every key press.
+      rebuildTimer = setTimeout(rebuild, wait == null ? 450 : 30);
+    }
+
+    function rebuild() {
+      let result;
+      try {
+        result = forgeBuild(shapes, {
+          detail: Number(el("detail").value),
+          size: Math.max(5, Math.min(300, Number(el("size").value) || 50)),
+          base: el("base").checked,
+          front: photos.front, side: photos.side,
+          carve: Number(el("carve").value) / 100,
+          relief: Number(el("relief").value) / 10,
+          flip: el("flip").checked,
+          puff: el("puff").checked,
+          puffDepth: Number(el("puffDepth").value)
+        });
+      } catch (error) {
+        el("forgeStatus").textContent = "⚠️ Something went wrong";
+        el("sizeInfo").textContent = error.message;
+        return;
+      }
+      model = result.tris;
+      if (!model.length) {
+        el("forgeStatus").textContent = "⚠️ Nothing left";
+        el("sizeInfo").textContent = "Everything was cut away or carved off. Add a shape, or turn down the carving.";
+        draw();
+        return;
+      }
+      const box = measureModel(model);
+      const mm = function (n) { return n.toFixed(0); };
+      el("forgeStatus").textContent = "✓ Ready · drag to turn";
+      el("sizeInfo").textContent = mm(box.size[0]) + " × " + mm(box.size[1]) + " × " + mm(box.size[2]) +
+        " mm (wide × deep × tall) · " + model.length.toLocaleString() + " triangles · built in " + result.seconds.toFixed(1) + " s";
+      draw();
+    }
+
+    let lastDrawMs = 0;
+    function draw() {
+      const t = performance.now();
+      drawModel(el("preview"), model, angle, MODEL_COLORS);
+      lastDrawMs = performance.now() - t;
+    }
+
+    // Spin slowly; big models take longer to paint, so they turn in bigger steps.
+    setInterval(function () {
+      if (!spinning || !model.length) return;
+      angle += 0.05 * Math.max(1, lastDrawMs / 50);
+      el("turn").value = String(Math.round((angle * 180 / Math.PI) % 360));
+      draw();
+    }, 60);
+
+    function stopSpinning() { spinning = false; el("spinBtn").textContent = "▶ Spin"; }
+
+    // Drag the picture to turn the model.
+    let dragX = null;
+    el("preview").addEventListener("pointerdown", function (e) {
+      dragX = e.clientX; stopSpinning();
+      el("preview").setPointerCapture(e.pointerId);
+    });
+    el("preview").addEventListener("pointermove", function (e) {
+      if (dragX == null) return;
+      angle += (e.clientX - dragX) * 0.012;
+      dragX = e.clientX;
+      el("turn").value = String(Math.round(((angle * 180 / Math.PI) % 360 + 360) % 360));
+      draw();
+    });
+    el("preview").addEventListener("pointerup", function () { dragX = null; });
+
+    function download() {
+      if (!model.length) return;
+      const words = (el("wish").value || wishName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+      const blob = makeStl(model, "Print Forge: " + (el("wish").value || wishName));
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "print-forge-" + (words || "model") + ".stl";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 5000);
+    }
+
+    // =====================================================================
+    // START UP
+    // =====================================================================
+    for (const idea of IDEAS) {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.textContent = idea;
+      const words = idea.replace(/^\S+\s/, "");   // drop the emoji
+      b.addEventListener("click", function () { el("wish").value = words; makeWish(words); });
+      el("ideas").append(b);
+    }
+    el("allNames").textContent = forgeRecipeNames().join(", ") + ".";
+    el("makeBtn").addEventListener("click", function () { makeWish(el("wish").value); });
+    el("wish").addEventListener("keydown", function (e) { if (e.key === "Enter") makeWish(el("wish").value); });
+    document.querySelectorAll("[data-add]").forEach(function (b) {
+      b.addEventListener("click", function () { addShape(b.dataset.add); });
+    });
+    el("frontFile").addEventListener("change", function () { loadPhoto("front", el("frontFile").files[0]); });
+    el("sideFile").addEventListener("change", function () { loadPhoto("side", el("sideFile").files[0]); });
+    el("frontClear").addEventListener("click", function () { photoImages.front = null; el("frontFile").value = ""; readPhotos(); });
+    el("sideClear").addEventListener("click", function () { photoImages.side = null; el("sideFile").value = ""; readPhotos(); });
+    let tolTimer = 0;
+    el("tolerance").addEventListener("input", function () {
+      showSliderValues();
+      clearTimeout(tolTimer);
+      tolTimer = setTimeout(readPhotos, 250);
+    });
+    for (const id of ["carve", "relief", "puffDepth"]) {
+      el(id).addEventListener("input", function () { showSliderValues(); if (photos.front || photos.side) rebuildSoon(); });
+    }
+    for (const id of ["flip", "puff", "base", "detail"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    el("size").addEventListener("input", function () { rebuildSoon(); });
+    el("turn").addEventListener("input", function () {
+      stopSpinning();
+      angle = Number(el("turn").value) * Math.PI / 180;
+      draw();
+    });
+    el("spinBtn").addEventListener("click", function () {
+      spinning = !spinning;
+      el("spinBtn").textContent = spinning ? "⏸ Stop" : "▶ Spin";
+    });
+    el("downloadBtn").addEventListener("click", download);
+
+    showSliderValues();
+    const start = new URLSearchParams(location.search).get("make") || "a dragon";
+    el("wish").value = start.slice(0, 80);
+    makeWish(el("wish").value);
+  </script>
+</body>
+</html>
