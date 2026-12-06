@@ -271,3 +271,8 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 .hollow-row { margin: 8px 0 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
 .hollow-row label { display: block; font-weight: 700; }
 .hollow-row input[type=range] { width: 100%; }
+
+/* ----- 🧱 stand designer ----- */
+.base-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.base-row .check { margin: 8px 0; }
+.base-row select { width: auto; padding: 5px 8px; }

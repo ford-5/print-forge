@@ -1037,6 +1037,33 @@ function forgeFitPhoto(photo, center, height) {
 // options: { detail (grid steps on the longest side), size (mm, longest side),
 //   base (bool), front, side (photos from forgeReadPhoto or null),
 //   carve (0–1), puff (bool), puffDepth (mm), relief (mm), flip (bool) }
+// 🧱 The stand's shape (the Stand designer). dx, dy: from the middle; the top of the stand is z = 0
+// (a hill bulges a little above it, so feet sink into the grass), the bottom is z = -h.
+function forgeBaseDistance(kind, dx, dy, z, r, h) {
+  const rr = Math.sqrt(dx * dx + dy * dy);
+  if (kind === "square") {
+    const q = Math.max(Math.abs(dx), Math.abs(dy)) - r * 0.92;
+    return Math.max(q, z, -h - z);
+  }
+  if (kind === "hex") {
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    const q = Math.max(ax * 0.866 + ay * 0.5, ay) - r * 0.95;   // a flat-sided six-sided shape
+    return Math.max(q, z, -h - z);
+  }
+  if (kind === "rock") {
+    const a = Math.atan2(dy, dx);
+    const edge = r * (1 + 0.07 * Math.sin(5 * a) + 0.05 * Math.sin(3 * a + 1.3) + 0.03 * Math.sin(11 * a + 0.4));
+    const top = 0.9 * Math.sin(dx * 0.45) * Math.cos(dy * 0.5) * Math.min(1, (r - rr) / 4);   // a lumpy top
+    return Math.max(rr - edge, z - top, -h - 1.5 - z);
+  }
+  if (kind === "hill") {
+    const t = Math.min(1, rr / r);
+    const top = 3 * (1 - t * t) - 0.5;   // a gentle dome
+    return Math.max(rr - r, (z - top) * 0.8, -h - z);
+  }
+  return Math.max(rr - r, z, -h - z);   // round
+}
+
 function forgeBuild(shapeList, options) {
   const started = Date.now();
   const puffing = !!(options.puff && options.front);
@@ -1172,7 +1199,7 @@ function forgeBuild(shapeList, options) {
     baseR = Math.max(12.5, Math.ceil(Math.max(gHi[0] - gLo[0], gHi[1] - gLo[1]) / 2 + 2));
     gLo[0] = Math.min(gLo[0], center[0] - baseR); gHi[0] = Math.max(gHi[0], center[0] + baseR);
     gLo[1] = Math.min(gLo[1], center[1] - baseR); gHi[1] = Math.max(gHi[1], center[1] + baseR);
-    gLo[2] = -baseH;
+    gLo[2] = -baseH - 2;   // (a rock stand goes a little deeper)
   }
   const longest = Math.max(gHi[0] - gLo[0], gHi[1] - gLo[1], gHi[2] - gLo[2]);
   const steps = Math.max(24, Math.min(200, Math.round(options.detail) || 90));
@@ -1236,8 +1263,7 @@ function forgeBuild(shapeList, options) {
     if (loop) d = Math.min(d, loop.distance(x, y, z));
     if (baseR) {
       const dx = x - center[0], dy = y - center[1];
-      const disc = Math.max(Math.sqrt(dx * dx + dy * dy) - baseR, z, -baseH - z);
-      d = Math.min(d, disc);
+      d = Math.min(d, forgeBaseDistance(options.baseShape, dx, dy, z, baseR, baseH));
     }
     if (d === Infinity) d = 1e3;
     return Math.max(d, floor - z);           // a flat bottom so it sits on the printer bed

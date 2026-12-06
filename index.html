@@ -76,7 +76,13 @@
           </select>
         </label>
       </div>
-      <label class="check"><input type="checkbox" id="base"> Stand it on a round base</label>
+      <div class="base-row">
+        <label class="check"><input type="checkbox" id="base"> Stand it on a base:</label>
+        <select id="baseShape" aria-label="Base shape">
+          <option value="round">⚪ Round</option><option value="square">⬜ Square</option><option value="hex">⬡ Hexagon</option>
+          <option value="rock">🪨 Rock</option><option value="hill">⛰️ Grassy hill</option>
+        </select>
+      </div>
       <label class="check"><input type="checkbox" id="keychain"> 🔑 Make it a keychain (adds a loop)</label>
       <label class="check"><input type="checkbox" id="coinOn" checked> 🪙 Show a coin next to it, to see how big it really is</label>
       <label class="field">✍️ Name text (raised letters on a little plate in front)
@@ -182,7 +188,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.19";
+    const PF_VERSION = "2026-12-06.20";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -607,6 +613,7 @@
           detail: Number(el("detail").value),
           size: Math.max(5, Math.min(300, Number(el("size").value) || 50)),
           base: el("base").checked,
+          baseShape: el("baseShape").value,
           front: photos.front, side: photos.side,
           carve: Number(el("carve").value) / 100,
           relief: Number(el("relief").value) / 10,
@@ -748,7 +755,7 @@
     }
     function settingsNow() {
       const out = {};
-      for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText"]) out[id] = el(id).value;
+      for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText", "baseShape"]) out[id] = el(id).value;
       for (const id of ["base", "keychain", "flip", "puff", "plaque"]) out[id] = el(id).checked;
       return out;
     }
@@ -779,6 +786,7 @@
       el("wish").value = item.wish || item.name;
       const set = item.settings || {};
       for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText"]) if (set[id] !== undefined) el(id).value = set[id];
+      el("baseShape").value = BASE_SHAPES.includes(set.baseShape) ? set.baseShape : "round";
       for (const id of ["base", "keychain", "flip", "puff", "plaque"]) if (set[id] !== undefined) el(id).checked = Boolean(set[id]);
       showSliderValues();
       el("wishNote").textContent = "Opened \"" + item.name + "\" from My creations.";
@@ -897,6 +905,7 @@
     // checked carefully before it's used: only real shape kinds and numbers.
     // =====================================================================
     const SHAPE_KINDS = ["ball", "box", "cylinder", "cone", "rod", "ring"];
+    const BASE_SHAPES = ["round", "square", "hex", "rock", "hill"];
     function packModel() {
       const round = function (n) { return Math.round(Number(n) * 10) / 10; };
       const list = shapes.map(function (sh) {
@@ -907,7 +916,7 @@
         for (const key of ["turn", "tip", "roll", "blend", "top", "round"]) if (sh[key] !== undefined && sh[key] !== 0) o[key] = round(sh[key]);
         return o;
       });
-      const data = { w: el("wish").value.slice(0, 80), n: el("nameText").value.slice(0, 24), b: el("base").checked ? 1 : 0,
+      const data = { w: el("wish").value.slice(0, 80), n: el("nameText").value.slice(0, 24), b: el("base").checked ? 1 : 0, bs: el("baseShape").value,
                      kc: el("keychain").checked ? 1 : 0, z: Number(el("size").value) || 50, sh: list };
       return btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     }
@@ -931,7 +940,7 @@
           list.push(sh);
         }
         if (!list.length) return null;
-        return { wish: String(data.w || "").slice(0, 80), name: String(data.n || "").slice(0, 24), base: Boolean(data.b), keychain: Boolean(data.kc),
+        return { baseShape: BASE_SHAPES.includes(data.bs) ? data.bs : "round", wish: String(data.w || "").slice(0, 80), name: String(data.n || "").slice(0, 24), base: Boolean(data.b), keychain: Boolean(data.kc),
                  size: num(data.z, 10, 250, 50), shapes: list };
       } catch (error) {
         return null;
@@ -1123,6 +1132,7 @@
       el(id).addEventListener("input", function () { showSliderValues(); if (photos.front || photos.side) rebuildSoon(); });
     }
     for (const id of ["flip", "puff", "base", "detail", "keychain", "plaque"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    el("baseShape").addEventListener("change", function () { el("base").checked = true; rebuildSoon(0); });   // picking a shape turns the base on
     el("nameText").addEventListener("input", function () { rebuildSoon(); });
     el("coinOn").addEventListener("change", function () { updateCoin(); draw(); });
     el("size").addEventListener("input", function () { rebuildSoon(); });
@@ -1161,6 +1171,7 @@
       el("wish").value = shared.wish;
       el("nameText").value = shared.name;
       el("base").checked = shared.base;
+      el("baseShape").value = shared.baseShape;
       el("keychain").checked = shared.keychain;
       el("size").value = String(shared.size);
       el("wishNote").textContent = "🔗 Opened from a share link: " + (shared.wish || "a model") + ". Change anything you like!";
