@@ -203,3 +203,5 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 .tagline + .update-btn { margin-left: 8px; }
 .update-btn.update-ready { background: var(--orange); color: #fff; border-color: var(--orange); }
 @media (max-width: 520px) { .update-btn { margin-left: auto; } }
+#surpriseBtn { flex: none; }
+@media (max-width: 520px) { #surpriseBtn { width: 100%; } }

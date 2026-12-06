@@ -27,6 +27,7 @@
     <div class="wish">
       <input id="wish" type="text" maxlength="80" placeholder="a dragon with a crown" aria-label="What do you want to make?">
       <button class="btn" id="makeBtn">Make it</button>
+      <button class="btn ghost" id="surpriseBtn" title="Invent something random">🎲 Surprise me</button>
     </div>
     <div class="chips" id="ideas"></div>
     <div id="heroRow" class="hidden">
@@ -152,7 +153,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.2";
+    const PF_VERSION = "2026-12-06.3";
     (function updates() {
       const button = document.getElementById("updateBtn");
       document.getElementById("versionText").textContent = "version " + PF_VERSION;
@@ -621,6 +622,23 @@
     }
     el("allNames").textContent = forgeRecipeNames().join(", ") + ".";
     el("makeBtn").addEventListener("click", function () { makeWish(el("wish").value); });
+
+    // 🎲 SURPRISE ME: a random wish: sometimes a size word, a recipe, and sometimes an extra
+    function surpriseWish() {
+      const pick = function (list) { return list[Math.floor(Math.random() * list.length)]; };
+      const things = forgeRecipeNames().filter(function (n) { return !["me", "friend", "statue", "token", "ship", "cup", "bunny", "tortoise", "human", "man", "woman", "boy", "girl", "kid"].includes(n); });
+      const thing = pick(things);
+      const size = Math.random() < 0.4 ? pick(["tall", "fat", "long", "flat"]) + " " : "";
+      const living = Boolean(FORGE_PEOPLE[thing] || FORGE_ANIMALS[thing]);
+      const extra = living && Math.random() < 0.6 ? " with " + pick(["wings", "a crown", "horns", "a hat", "a cape", "a sword", "a shield"]) : "";
+      const word = size + thing;
+      return (/^[aeiou]/.test(word) ? "an " : "a ") + word + extra;
+    }
+    el("surpriseBtn").addEventListener("click", function () {
+      const wish = surpriseWish();
+      el("wish").value = wish;
+      makeWish(wish);
+    });
     el("wish").addEventListener("keydown", function (e) { if (e.key === "Enter") makeWish(el("wish").value); });
     document.querySelectorAll("[data-add]").forEach(function (b) {
       b.addEventListener("click", function () { addShape(b.dataset.add); });
