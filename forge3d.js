@@ -480,11 +480,11 @@ const FORGE_THINGS = {
       fBall(-4, -6, 1.5, 6, 10, 3), fBall(4, -6, 1.5, 6, 10, 3)];
   },
   fish: function () {
-    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 4, 12], 4), fBall(0, 0, 22, 10, 32, 20), fCone(0, 22, 22, 2.5, 18, 10, { tip: 90 }), fCone(0, 0, 33, 2, 10, 8, { top: 0.2 }),
-      fBall(-3.5, -11, 24, 3, 3, 3), fBall(3.5, -11, 24, 3, 3, 3)];
+    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 3, 16], 4), fBall(0, 0, 22, 10, 32, 20), fCone(0, 22, 22, 2.5, 18, 10, { tip: 90 }), fCone(0, 0, 33, 2, 10, 8, { top: 0.2 }),
+      fBall(-2.6, -10, 24, 3, 3, 3), fBall(2.6, -10, 24, 3, 3, 3)];
   },
   shark: function () {
-    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 4, 12], 4), fBall(0, 0, 21, 11, 44, 13), fCone(0, 26, 24, 2.5, 18, 12, { tip: 100 }), fCone(0, 2, 30, 2.2, 10, 10, { top: 0.15 }),
+    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 3, 19], 4), fBall(0, 0, 21, 11, 44, 13), fCone(0, 26, 24, 2.5, 18, 12, { tip: 100 }), fCone(0, 2, 30, 2.2, 10, 10, { top: 0.15 }),
       fBox(7, -4, 18, 10, 6, 1.4, { roll: -25 }), fBox(-7, -4, 18, 10, 6, 1.4, { roll: 25 })];
   },
   spider: function () {
@@ -721,8 +721,9 @@ function forgeBoxGap(x, y, z, lo, hi) {
 // Reads an <img> into a small grid: where the object is (its "mask"), how
 // far each spot is from the outline, and the light/dark detail.
 // tolerance: how different from the background a color must be (5–150).
-function forgeReadPhoto(img, tolerance) {
-  const most = 180;
+function forgeReadPhoto(img, tolerance, opts) {
+  opts = opts || {};
+  const most = opts.most || 180;
   const scale = Math.min(1, most / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
   const w = Math.max(8, Math.round((img.naturalWidth || img.width) * scale));
   const h = Math.max(8, Math.round((img.naturalHeight || img.height) * scale));
@@ -777,6 +778,12 @@ function forgeReadPhoto(img, tolerance) {
   }
   const mask = new Uint8Array(w * h);
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  if (opts.allParts) {
+    // Text: every letter counts, and the holes in letters (O, A, B…) stay holes
+    bestSize = 0;
+    for (let i = 0; i < w * h; i++) if (farFromBg(i)) { part[i] = 0; bestSize++; } else part[i] = -1;
+    best = bestSize ? 0 : -1;
+  }
   for (let i = 0; i < w * h; i++) {
     if (part[i] === best && best >= 0) {
       mask[i] = 1;
@@ -916,7 +923,18 @@ function forgeFitPhoto(photo, center, height) {
 function forgeBuild(shapeList, options) {
   const started = Date.now();
   const puffing = !!(options.puff && options.front);
-  const compiled = shapeList.filter(function (s) { return !(puffing && s.clay); }).map(forgeCompile);
+  let usedShapes = shapeList.filter(function (s) { return !(puffing && s.clay); });
+  // Everything rests on the floor: if the lowest shape floats above z = 0, move them all down
+  const lowest = Math.min.apply(null, usedShapes.map(forgeCompile).filter(function (c) { return !c.cut; }).map(function (c) { return c.lo[2]; }).concat([Infinity]));
+  if (lowest > 0 && lowest !== Infinity) {
+    usedShapes = usedShapes.map(function (sh) {
+      const copy = JSON.parse(JSON.stringify(sh));
+      copy.at[2] -= lowest;
+      if (copy.to) copy.to[2] -= lowest;
+      return copy;
+    });
+  }
+  const compiled = usedShapes.map(forgeCompile);
   const adds = compiled.filter(function (s) { return !s.cut; });
   // The model's box (before any photo), from the shapes that add material.
   const lo = [Infinity, Infinity, 0], hi = [-Infinity, -Infinity, -Infinity];
@@ -926,6 +944,52 @@ function forgeBuild(shapeList, options) {
   hi[2] = Math.max(hi[2], 2);
   const center = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
   const modelH = hi[2];
+
+  // How far from the shapes alone (no photo, base or extras): negative = inside them
+  const shapeField = function (x, y, z, skip) {
+    let d = Infinity;
+    for (let i = 0; i < compiled.length; i++) {
+      const sh = compiled[i];
+      const gap = forgeBoxGap(x, y, z, sh.lo, sh.hi);
+      if (sh.cut) {
+        if (gap > sh.blend + skip || d === Infinity) continue;
+        d = -forgeSmoothMin(-d, sh.distance(x, y, z), sh.blend * 0.5);
+      } else {
+        if (gap >= d + sh.blend) continue;    // too far away to make any difference
+        d = d === Infinity ? sh.distance(x, y, z) : forgeSmoothMin(d, sh.distance(x, y, z), sh.blend);
+      }
+    }
+    return d;
+  };
+  // The highest solid point (for a keychain loop on top), and the front-most solid point
+  // at floor level (where a name plate or a flat loop can join on).
+  const probe = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2]) / 60;
+  const highestPoint = function () {
+    let best = null;
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) {
+      const x = lo[0] + (hi[0] - lo[0]) * i / 12, y = lo[1] + (hi[1] - lo[1]) * j / 12;
+      for (let z = hi[2]; z > 0; z -= probe) {
+        if (shapeField(x, y, z, probe) < 0) {
+          // Only a spot with some meat under it (not the very tip of a horn or a spike)
+          if (shapeField(x, y, z - probe * 3, probe) < -probe * 1.2 && (!best || z > best[2])) best = [x, y, z];
+          break;
+        }
+        if (best && z < best[2]) break;
+      }
+    }
+    return best || [center[0], center[1], hi[2]];
+  };
+  const frontPoint = function (atZ) {
+    let best = null;
+    for (let i = 0; i <= 24; i++) {
+      const x = lo[0] + (hi[0] - lo[0]) * i / 24;
+      for (let y = lo[1]; y < hi[1]; y += probe) {
+        if (shapeField(x, y, atZ, probe) < 0) { if (!best || y < best[1]) best = [x, y, atZ]; break; }
+        if (best && y > best[1]) break;
+      }
+    }
+    return best || [center[0], lo[1], atZ];
+  };
 
   const front = options.front ? forgeFitPhoto(options.front, center[0], modelH) : null;
   const side = options.side ? forgeFitPhoto(options.side, center[1], modelH) : null;
@@ -942,6 +1006,46 @@ function forgeBuild(shapeList, options) {
   if (puff) { gLo[1] = Math.min(gLo[1], center[1] - puffHalf); gHi[1] = Math.max(gHi[1], center[1] + puffHalf); }
   if (side) {
     gLo[1] = Math.min(gLo[1], center[1] - side.halfWidth); gHi[1] = Math.max(gHi[1], center[1] + side.halfWidth);
+  }
+
+  // ✍️ NAME TEXT: raised letters on a little plate lying in front of the model.
+  let plate = null;
+  const words = String(options.nameText || "").trim().slice(0, 24);
+  if (words) {
+    const modelW = Math.max(gHi[0] - gLo[0], 12);
+    const lh = forgeClamp(Math.max(modelW, hi[2], hi[1] - lo[1]) * 0.22, 7, 30);   // letter height
+    const textGrid = forgeTextGrid(words);
+    if (textGrid.found) {
+      const b = textGrid.box;
+      const mmPerPx = lh / Math.max(1, b.y1 - b.y0 + 1);
+      const textW = (b.x1 - b.x0 + 1) * mmPerPx;
+      const pw = Math.max(modelW * 0.9, textW + lh * 1.2), pd = lh * 1.7, pt = Math.max(1.6, lh * 0.2);
+      // Touch the front of whatever stands on the floor (feet, a base, the point of a heart)
+      const touch = frontPoint(Math.min(pt * 0.5, hi[2] * 0.5));
+      const py = touch[1] - pd / 2 + Math.min(2.5, pd * 0.2);
+      const pcx = Math.min(Math.max(center[0], touch[0] - pw / 2 + 2), touch[0] + pw / 2 - 2);   // the plate covers that spot
+      plate = { cx: pcx, cy: py, hw: pw / 2, hd: pd / 2, pt: pt, raise: Math.max(1.2, pt * 0.8), mmPerPx: mmPerPx, grid: textGrid,
+                midU: (b.x0 + b.x1 + 1) / 2, midV: (b.y0 + b.y1 + 1) / 2 };
+      gLo[0] = Math.min(gLo[0], pcx - pw / 2); gHi[0] = Math.max(gHi[0], pcx + pw / 2);
+      gLo[1] = Math.min(gLo[1], py - pd / 2);
+      gHi[2] = Math.max(gHi[2], pt + plate.raise);
+    }
+  }
+  // 🔑 KEYCHAIN: a loop on top (or, for flat things, at the front end, lying flat)
+  let loop = null;
+  if (options.keychain) {
+    const big = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2]);
+    const outer = forgeClamp(big * 0.3, 8, 40), thick = outer * 0.26;
+    const flat = hi[2] < 0.35 * Math.max(hi[0] - lo[0], hi[1] - lo[1]);
+    if (flat) {
+      const tip = frontPoint(Math.min(thick / 2, hi[2] * 0.5));   // the front-most point, lying flat
+      loop = forgeCompile(fRing(tip[0], tip[1] - outer / 2 + thick * 0.9, thick / 2, outer, thick));
+    } else {
+      const top = highestPoint();                                 // on top of the highest point
+      loop = forgeCompile(fRing(top[0], top[1], top[2] + outer / 2 - thick * 0.9, outer, thick, { tip: 90 }));
+    }
+    for (let i = 0; i < 3; i++) { gLo[i] = Math.min(gLo[i], loop.lo[i]); gHi[i] = Math.max(gHi[i], loop.hi[i]); }
+    gLo[2] = Math.min(gLo[2], 0);
   }
 
   // The stand: a round base under everything.
@@ -1001,6 +1105,18 @@ function forgeBuild(shapeList, options) {
         d += carve * (Math.max(d, s.edge) - d);
       }
     }
+    if (plate) {
+      const slab = Math.max(Math.abs(x - plate.cx) - plate.hw, Math.abs(y - plate.cy) - plate.hd, z - plate.pt, -z);
+      const u = (x - plate.cx) / plate.mmPerPx + plate.midU - 0.5;
+      const v = plate.midV - 0.5 - (y - plate.cy) / plate.mmPerPx;   // the tops of the letters point away from you
+      const g = plate.grid;
+      let edge = forgeSample(g.edgeDist, g.w, g.h, u, v);
+      const outU = Math.max(0, -u, u - (g.w - 1)), outV = Math.max(0, -v, v - (g.h - 1));
+      edge = (edge + Math.sqrt(outU * outU + outV * outV)) * plate.mmPerPx;
+      const letters = Math.max(edge, z - (plate.pt + plate.raise), plate.pt * 0.5 - z);
+      d = Math.min(d, slab, letters);
+    }
+    if (loop) d = Math.min(d, loop.distance(x, y, z));
     if (baseR) {
       const dx = x - center[0], dy = y - center[1];
       const disc = Math.max(Math.sqrt(dx * dx + dy * dy) - baseR, z, -baseH - z);
@@ -1020,7 +1136,7 @@ function forgeBuild(shapeList, options) {
       for (let i = 0; i < nx; i++) values[row++] = field(gLo[0] + i * cell, y, z);
     }
   }
-  let tris = forgeSurfaceNets(values, nx, ny, nz, gLo, cell);
+  let tris = forgeDropSpecks(forgeSurfaceNets(values, nx, ny, nz, gLo, cell));
 
   // Scale it so the longest side is the size asked for, centered, resting on z = 0.
   const box = measureModel(tris);
@@ -1034,6 +1150,23 @@ function forgeBuild(shapeList, options) {
   };
   tris = tris.map(function (t) { return [place(t[0]), place(t[1]), place(t[2])]; });
   return { tris: tris, seconds: (Date.now() - started) / 1000, steps: steps, found: !!tris.length };
+}
+
+// Tiny loose bits (the very tip of a horn, a speck in a letter) can't print: drop any
+// piece of skin made of fewer than 40 triangles (and under 0.2% of the model).
+function forgeDropSpecks(tris) {
+  const parent = new Map();
+  const find = function (x) { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  for (const t of tris) {
+    for (const p of t) if (!parent.has(p)) parent.set(p, p);
+    const a = find(t[0]);
+    parent.set(find(t[1]), a);
+    parent.set(find(t[2]), a);
+  }
+  const counts = new Map();
+  for (const t of tris) { const r = find(t[0]); counts.set(r, (counts.get(r) || 0) + 1); }
+  const small = Math.max(40, tris.length * 0.002);
+  return tris.filter(function (t) { return counts.get(find(t[0])) >= small; });
 }
 
 // "Surface nets": every grid cube the surface passes through gets one point
@@ -1089,6 +1222,127 @@ function forgeSurfaceNets(values, nx, ny, nz, origin, cell) {
     if ((a < 0) === (b < 0)) continue;
     quad(cellPoint(i - 1, j - 1, k), cellPoint(i, j - 1, k), cellPoint(i, j, k), cellPoint(i - 1, j, k), !(a < 0));
   }
+  return tris;
+}
+
+// ---------------------------------------------------------------------
+// 4b. EXTRAS: text, hero minis from Dragon Table, and glowing photo plaques
+// ---------------------------------------------------------------------
+// Words → a grid like a photo's (outline distance), so letters can be 3D.
+function forgeTextGrid(words) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  const font = "900 80px 'Avenir Next', 'Arial Black', 'Helvetica Neue', Arial, sans-serif";
+  ctx.font = font;
+  const width = Math.ceil(ctx.measureText(words).width) + 30;
+  canvas.width = Math.min(width, 1600);
+  canvas.height = 110;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#000000";
+  ctx.font = font;
+  ctx.textBaseline = "middle";
+  ctx.fillText(words, 15, 58, canvas.width - 30);
+  return forgeReadPhoto(canvas, 120, { allParts: true, most: 420 });
+}
+
+// A Dragon Table hero (from this browser's saved characters) → a figure recipe.
+const FORGE_CLASS_LOOKS = {
+  Barbarian: { sword: true, horns: true }, Bard: { cape: true }, Cleric: { robe: true, shield: true },
+  Druid: { robe: true, staff: true }, Fighter: { helmet: true, sword: true, shield: true }, Monk: { robe: true },
+  Paladin: { helmet: true, sword: true, shield: true, cape: true }, Ranger: { sword: true, cape: true },
+  Rogue: { sword: true, cape: true }, Sorcerer: { robe: true, staff: true }, Warlock: { robe: true, staff: true, horns: true },
+  Wizard: { robe: true, hat: true, staff: true }
+};
+const FORGE_SPECIES_LOOKS = {
+  Elf: { ears: true }, Dwarf: { short: true }, Halfling: { short: true, bigHead: true }, Gnome: { short: true, bigHead: true },
+  Orc: { ears: true }, Tiefling: { horns: true, tail: true }, Dragonborn: { horns: true, tail: true }, Goliath: {}, Human: {}
+};
+function forgeHeroRecipe(hero) {
+  const cls = FORGE_CLASS_LOOKS[hero && hero.className] || {};
+  const species = FORGE_SPECIES_LOOKS[hero && hero.species] || {};
+  const look = Object.assign({}, cls, species);
+  const has = {};
+  for (const k of ["wings", "horns", "crown", "hat", "sword", "shield", "staff", "cape", "tail"]) if (look[k]) has[k] = true;
+  return { name: "hero", shapes: forgePerson(look, has), note: "" };
+}
+function forgeLoadHeroes() {
+  try {
+    const list = JSON.parse(localStorage.getItem("characters") || "[]");
+    return (Array.isArray(list) ? list : []).filter(function (h) { return h && typeof h.name === "string" && h.name.trim(); }).slice(0, 30);
+  } catch (error) {
+    return [];
+  }
+}
+
+// 🖼️ A glowing photo plaque ("lithophane"): a thin tile, thicker where the photo is dark,
+// so it shows the picture when a light shines through it. It stands up on a little foot.
+// options: { size (mm, the longest side), thin, thick (mm), frame (bool) }. Built directly as
+// triangles (much finer than the shape grid) and already in millimeters.
+function forgePlaque(img, options) {
+  const size = Math.max(30, Math.min(250, Number(options.size) || 100));
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const W = iw >= ih ? size : size * iw / ih, H = iw >= ih ? size * ih / iw : size;
+  const step = Math.max(0.3, size / 330);          // about 0.3 mm between points
+  const nx = Math.round(W / step), nz = Math.round(H / step);
+  const canvas = document.createElement("canvas");
+  canvas.width = nx; canvas.height = nz;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, nx, nz);
+  const px = ctx.getImageData(0, 0, nx, nz).data;
+  const gray = new Float32Array(nx * nz);
+  let lo = 1, hi = 0;
+  for (let i = 0; i < nx * nz; i++) {
+    gray[i] = (0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2]) / 255;
+    lo = Math.min(lo, gray[i]); hi = Math.max(hi, gray[i]);
+  }
+  const thin = Number(options.thin) || 0.8, thick = Number(options.thick) || 3;
+  const frameW = options.frame === false ? 0 : Math.max(2.5, size * 0.03);
+  const thickness = function (i, j) {
+    const x = i * W / nx, z = j * H / nz;
+    if (frameW && (x < frameW || x > W - frameW || z < frameW || z > H - frameW)) return thick + 0.6;
+    const ci = Math.min(Math.max(Math.round(i - 0.5), 0), nx - 1), cj = Math.min(Math.max(Math.round(nz - 1 - j + 0.5), 0), nz - 1);
+    const g = (gray[cj * nx + ci] - lo) / Math.max(hi - lo, 0.01);   // stretch the contrast
+    return thin + (1 - g) * (thick - thin);                          // dark = thick = blocks light
+  };
+  const foot = 4;   // the plaque stands on a little block
+  const front = [], back = [];
+  for (let i = 0; i <= nx; i++) {
+    front.push([]); back.push([]);
+    for (let j = 0; j <= nz; j++) {
+      const x = i * W / nx - W / 2, z = j * H / nz + foot;
+      front[i].push([x, -thickness(i, j), z]);
+      back[i].push([x, 0, z]);
+    }
+  }
+  const tris = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const a = front[i][j], b = front[i + 1][j], c = front[i + 1][j + 1], d = front[i][j + 1];
+    tris.push([a, b, c], [a, c, d]);                       // the picture side (faces the viewer)
+    const e = back[i][j], f = back[i + 1][j], g = back[i + 1][j + 1], h = back[i][j + 1];
+    tris.push([e, g, f], [e, h, g]);                       // the flat back
+  }
+  for (let i = 0; i < nx; i++) {
+    let a = front[i][0], b = front[i + 1][0], c = back[i + 1][0], d = back[i][0];
+    tris.push([a, c, b], [a, d, c]);                       // bottom edge
+    a = front[i][nz]; b = front[i + 1][nz]; c = back[i + 1][nz]; d = back[i][nz];
+    tris.push([a, b, c], [a, c, d]);                       // top edge
+  }
+  for (let j = 0; j < nz; j++) {
+    let a = front[0][j], b = front[0][j + 1], c = back[0][j + 1], d = back[0][j];
+    tris.push([a, b, c], [a, c, d]);                       // left edge
+    a = front[nx][j]; b = front[nx][j + 1]; c = back[nx][j + 1]; d = back[nx][j];
+    tris.push([a, c, b], [a, d, c]);                       // right edge
+  }
+  // The foot: a block under the plaque, sticking out front and back so it stands
+  const fx = W / 2 + 2, fy0 = -thick - 10, fy1 = 10;
+  const box = function (x0, y0, z0, x1, y1, z1) {
+    const p = function (x, y, z) { return [x, y, z]; };
+    const v = [p(x0, y0, z0), p(x1, y0, z0), p(x1, y1, z0), p(x0, y1, z0), p(x0, y0, z1), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1)];
+    const quads = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]];
+    for (const q of quads) tris.push([v[q[0]], v[q[1]], v[q[2]]], [v[q[0]], v[q[2]], v[q[3]]]);
+  };
+  box(-fx, fy0, 0, fx, fy1, foot + 0.4);   // a little taller than the gap, so it joins the plaque
   return tris;
 }
 

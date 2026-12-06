@@ -28,6 +28,10 @@
       <button class="btn" id="makeBtn">Make it</button>
     </div>
     <div class="chips" id="ideas"></div>
+    <div id="heroRow" class="hidden">
+      <p class="note">🐉 Your Dragon Table heroes (tap one to make their mini):</p>
+      <div class="chips" id="heroChips"></div>
+    </div>
     <p id="wishNote" class="note"></p>
   </section>
 
@@ -53,11 +57,24 @@
         </label>
       </div>
       <label class="check"><input type="checkbox" id="base"> Stand it on a round base</label>
+      <label class="check"><input type="checkbox" id="keychain"> 🔑 Make it a keychain (adds a loop)</label>
+      <label class="field">✍️ Name text (raised letters on a little plate in front)
+        <input type="text" id="nameText" maxlength="24" placeholder="e.g. MIRA">
+      </label>
       <p id="sizeInfo" class="info"></p>
       <button class="btn big" id="downloadBtn">⬇ Download STL file</button>
+      <button class="btn ghost big" id="shelfSaveBtn" style="margin-top: 8px;">💾 Save to my creations</button>
+      <p id="shelfNote" class="note"></p>
     </aside>
 
     <div class="steps">
+      <!-- ===== my creations ===== -->
+      <section class="card">
+        <h2><span class="step">📚</span> My creations</h2>
+        <p class="hint">Everything you save with 💾 is kept here in this browser. Tap one to open it again. (Photos aren't saved, so add them again if you used one.)</p>
+        <div id="shelf" class="shelf"></div>
+      </section>
+
       <!-- ===== sculpt with a photo ===== -->
       <section class="card">
         <h2><span class="step">1</span> Sculpt it from a real photo</h2>
@@ -79,6 +96,7 @@
           <button class="btn ghost small hidden" id="sideClear">✖ Remove side photo</button>
         </div>
         <p id="photoNote" class="note"></p>
+        <label class="check plaque-check"><input type="checkbox" id="plaque"> 🖼️ Make a <strong>glowing photo plaque</strong> from the front photo instead: a thin tile that shows your picture when you hold it up to a light or a window (print it standing up, in white).</label>
         <div class="sliders">
           <label>How picky about the background <output id="tolValue"></output><input type="range" id="tolerance" min="10" max="150" value="55"></label>
           <label>Carve to the photo's outline <output id="carveValue"></output><input type="range" id="carve" min="0" max="100" value="100"></label>
@@ -150,6 +168,7 @@
       el("wishNote").textContent = recipe.note || ("Built a " + recipe.name + " from " + shapes.length + " shapes. Add a photo to sculpt it like the real thing.");
       el("wishNote").classList.toggle("good", !recipe.note);
       el("base").checked = !!(FORGE_PEOPLE[recipe.name] || FORGE_ANIMALS[recipe.name]);
+      el("plaque").checked = false;
       el("puff").checked = !recipe.name;     // no recipe: the photo itself becomes the shape
       drawShapeList();
       rebuildSoon(0);
@@ -280,6 +299,7 @@
         }
         const photo = forgeReadPhoto(img, Number(el("tolerance").value));
         photos[which] = photo.found ? photo : null;
+        if (which === "front" && el("plaque").checked) photo.found = true;   // a plaque uses the whole picture
         forgeDrawMask(canvas, photo);
         canvas.classList.remove("hidden");
         el(which + "Clear").classList.remove("hidden");
@@ -312,7 +332,21 @@
     function rebuild() {
       let result;
       try {
-        result = forgeBuild(shapes, {
+        if (el("plaque").checked) {
+          if (!photoImages.front) {
+            el("forgeStatus").textContent = "🖼️ Add a front photo";
+            el("sizeInfo").textContent = "The glowing plaque is made from your front photo (step 1). Any photo works, even with a busy background.";
+            model = [];
+            draw();
+            return;
+          }
+          const started = Date.now();
+          const size = Math.max(30, Math.min(250, Number(el("size").value) || 100));
+          result = { tris: forgePlaque(photoImages.front, { size: size }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else result = forgeBuild(shapes, {
+          keychain: el("keychain").checked,
+          nameText: el("nameText").value,
           detail: Number(el("detail").value),
           size: Math.max(5, Math.min(300, Number(el("size").value) || 50)),
           base: el("base").checked,
@@ -389,6 +423,149 @@
     }
 
     // =====================================================================
+    // 🐉 HERO MINIS: heroes saved by Dragon Table in this browser (same website, so
+    // Print Forge can read them; nothing leaves the browser)
+    // =====================================================================
+    function showHeroes() {
+      const heroes = forgeLoadHeroes();
+      el("heroRow").classList.toggle("hidden", !heroes.length);
+      el("heroChips").textContent = "";
+      for (const hero of heroes) {
+        const b = document.createElement("button");
+        b.className = "chip";
+        b.textContent = "🧙 " + hero.name.slice(0, 30);
+        b.title = [hero.species, hero.className].filter(Boolean).join(" ");
+        b.addEventListener("click", function () { makeHeroMini(hero); });
+        el("heroChips").append(b);
+      }
+    }
+    function makeHeroMini(hero) {
+      const recipe = forgeHeroRecipe(hero);
+      shapes = recipe.shapes;
+      wishName = hero.name;
+      el("wish").value = hero.name + " the " + [hero.species, hero.className].filter(Boolean).join(" ");
+      el("wishNote").textContent = "Built " + hero.name + " from " + shapes.length + " shapes: " + [hero.species, hero.className].filter(Boolean).join(" ") + " looks and gear. Change anything below.";
+      el("wishNote").classList.add("good");
+      el("base").checked = true;
+      el("plaque").checked = false;
+      el("nameText").value = hero.name.slice(0, 24).toUpperCase();
+      drawShapeList();
+      rebuildSoon(0);
+    }
+
+    // =====================================================================
+    // 📚 MY CREATIONS: saved in this browser (localStorage "printForgeShelf")
+    // =====================================================================
+    const SHELF_KEY = "printForgeShelf";
+    function loadShelf() {
+      try {
+        const list = JSON.parse(localStorage.getItem(SHELF_KEY) || "[]");
+        return Array.isArray(list) ? list.filter(function (x) { return x && x.id && Array.isArray(x.shapes); }) : [];
+      } catch (error) {
+        return [];
+      }
+    }
+    function storeShelf(list) {
+      try { localStorage.setItem(SHELF_KEY, JSON.stringify(list)); return true; } catch (error) { return false; }
+    }
+    function settingsNow() {
+      const out = {};
+      for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText"]) out[id] = el(id).value;
+      for (const id of ["base", "keychain", "flip", "puff", "plaque"]) out[id] = el(id).checked;
+      return out;
+    }
+    function thumbnail() {
+      const small = document.createElement("canvas");
+      small.width = 160; small.height = 160;
+      const ctx = small.getContext("2d");
+      ctx.fillStyle = "#13233f";
+      ctx.fillRect(0, 0, 160, 160);
+      ctx.drawImage(el("preview"), 0, 0, 160, 160);
+      try { return small.toDataURL("image/jpeg", 0.7); } catch (error) { return ""; }
+    }
+    function saveToShelf() {
+      if (!model.length) return;
+      const name = (prompt("Name this creation:", el("wish").value || wishName) || "").trim().slice(0, 60);
+      if (!name) return;
+      const list = loadShelf();
+      list.unshift({ id: "p" + Date.now().toString(36), name: name, wish: el("wish").value, shapes: JSON.parse(JSON.stringify(shapes)),
+                     settings: settingsNow(), thumb: thumbnail(), when: new Date().toLocaleDateString() });
+      const ok = storeShelf(list.slice(0, 60));
+      el("shelfNote").textContent = ok ? "Saved \"" + name + "\" to My creations." : "⚠️ This browser is full or won't let the page save.";
+      el("shelfNote").classList.toggle("good", ok);
+      renderShelf();
+    }
+    function openFromShelf(item) {
+      shapes = JSON.parse(JSON.stringify(item.shapes));
+      wishName = item.name;
+      el("wish").value = item.wish || item.name;
+      const set = item.settings || {};
+      for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText"]) if (set[id] !== undefined) el(id).value = set[id];
+      for (const id of ["base", "keychain", "flip", "puff", "plaque"]) if (set[id] !== undefined) el(id).checked = Boolean(set[id]);
+      showSliderValues();
+      el("wishNote").textContent = "Opened \"" + item.name + "\" from My creations.";
+      el("wishNote").classList.add("good");
+      drawShapeList();
+      rebuildSoon(0);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function renderShelf() {
+      const box = el("shelf");
+      box.textContent = "";
+      const list = loadShelf();
+      if (!list.length) {
+        const p = document.createElement("p");
+        p.className = "hint";
+        p.textContent = "Nothing saved yet. Make something, then press 💾 Save to my creations.";
+        box.append(p);
+        return;
+      }
+      for (const item of list) {
+        const card = document.createElement("div");
+        card.className = "shelf-item";
+        const open = document.createElement("button");
+        open.className = "shelf-open";
+        open.title = "Open " + item.name;
+        if (item.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.thumb)) {
+          const img = document.createElement("img");
+          img.src = item.thumb;
+          img.alt = "";
+          open.append(img);
+        }
+        const label = document.createElement("span");
+        label.textContent = item.name;
+        open.append(label);
+        open.addEventListener("click", function () { openFromShelf(item); });
+        const tools = document.createElement("div");
+        tools.className = "shelf-tools";
+        const rename = document.createElement("button");
+        rename.className = "btn ghost small";
+        rename.textContent = "✏️";
+        rename.title = "Rename";
+        rename.addEventListener("click", function () {
+          const name = (prompt("New name:", item.name) || "").trim().slice(0, 60);
+          if (!name) return;
+          const all = loadShelf();
+          const found = all.find(function (x) { return x.id === item.id; });
+          if (found) { found.name = name; storeShelf(all); renderShelf(); }
+        });
+        const remove = document.createElement("button");
+        remove.className = "btn ghost small";
+        remove.textContent = "🗑";
+        remove.title = "Delete";
+        remove.addEventListener("click", function () {
+          if (!confirm("Delete \"" + item.name + "\" from My creations?")) return;
+          storeShelf(loadShelf().filter(function (x) { return x.id !== item.id; }));
+          renderShelf();
+        });
+        tools.append(rename, remove);
+        card.append(open, tools);
+        box.append(card);
+      }
+    }
+    el("shelfSaveBtn").addEventListener("click", saveToShelf);
+
+    // =====================================================================
     // START UP
     // =====================================================================
     for (const idea of IDEAS) {
@@ -418,7 +595,8 @@
     for (const id of ["carve", "relief", "puffDepth"]) {
       el(id).addEventListener("input", function () { showSliderValues(); if (photos.front || photos.side) rebuildSoon(); });
     }
-    for (const id of ["flip", "puff", "base", "detail"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    for (const id of ["flip", "puff", "base", "detail", "keychain", "plaque"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    el("nameText").addEventListener("input", function () { rebuildSoon(); });
     el("size").addEventListener("input", function () { rebuildSoon(); });
     el("turn").addEventListener("input", function () {
       stopSpinning();
@@ -432,6 +610,8 @@
     el("downloadBtn").addEventListener("click", download);
 
     showSliderValues();
+    showHeroes();
+    renderShelf();
     const start = new URLSearchParams(location.search).get("make") || "a dragon";
     el("wish").value = start.slice(0, 80);
     makeWish(el("wish").value);
