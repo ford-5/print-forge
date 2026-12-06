@@ -42,11 +42,17 @@
   <main class="workbench">
     <!-- ===== the 3D window and the download ===== -->
     <aside class="viewer card">
-      <div class="stage">
+      <div class="stage" id="stage">
         <span class="badge" id="forgeStatus">Building…</span>
         <canvas id="preview" width="720" height="720" aria-label="3D preview of the model (drag to turn it)"></canvas>
       </div>
       <div class="turnbar">
+        <select id="lookPick" class="look-pick" aria-label="How the 3D window looks">
+          <option value="blueprint">📐 Blueprint</option>
+          <option value="desk">🪵 Wood desk</option>
+          <option value="space">🌌 Outer space</option>
+          <option value="plain">⬜ Plain</option>
+        </select>
         <button class="btn ghost small" id="spinBtn">⏸ Stop</button>
         <input id="turn" type="range" min="0" max="360" value="20" aria-label="Turn the model">
       </div>
@@ -160,7 +166,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.12";
+    const PF_VERSION = "2026-12-06.13";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -224,7 +230,22 @@
     let spinning = true;
     const photos = { front: null, side: null };
     const photoImages = { front: null, side: null };
-    const MODEL_COLORS = { model: [255, 128, 82], shadow: [36, 28, 70], grid: "rgba(140, 190, 255, 0.22)" };
+    // 🎨 The 3D window's look: a background and matching model colors (remembered in this browser)
+    const LOOKS = {
+      blueprint: { model: [255, 128, 82], shadow: [36, 28, 70], grid: "rgba(140, 190, 255, 0.22)" },
+      desk:      { model: [240, 240, 245], shadow: [70, 45, 30], grid: "rgba(255, 230, 200, 0.18)" },
+      space:     { model: [120, 230, 220], shadow: [30, 20, 60], grid: "rgba(200, 180, 255, 0.12)" },
+      plain:     { model: [130, 140, 160], shadow: [40, 45, 60], grid: "rgba(0, 0, 0, 0.12)" }
+    };
+    let MODEL_COLORS = LOOKS.blueprint;
+    function setLook(name) {
+      if (!LOOKS[name]) name = "blueprint";
+      MODEL_COLORS = LOOKS[name];
+      document.getElementById("stage").dataset.look = name;
+      document.getElementById("lookPick").value = name;
+      try { localStorage.setItem("printForgeLook", name); } catch (error) { /* this visit only */ }
+      if (typeof draw === "function" && model.length) draw();
+    }
 
     // =====================================================================
     // 1. WISHES
@@ -849,6 +870,10 @@
     });
     el("downloadBtn").addEventListener("click", download);
 
+    let savedLook = "blueprint";
+    try { savedLook = localStorage.getItem("printForgeLook") || "blueprint"; } catch (error) { /* default */ }
+    setLook(savedLook);
+    el("lookPick").addEventListener("change", function () { setLook(el("lookPick").value); });
     showSliderValues();
     showHeroes();
     renderShelf();
