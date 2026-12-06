@@ -27,6 +27,7 @@
     <p>Type anything. It gets built from simple shapes, then you can sculpt it with a real photo and download a file for your 3D printer.</p>
     <div class="wish">
       <input id="wish" type="text" maxlength="80" placeholder="a dragon with a crown" aria-label="What do you want to make?">
+      <button class="btn ghost" id="micBtn" title="Say what you want" aria-label="Say what you want" hidden>🎤</button>
       <button class="btn" id="makeBtn">Make it</button>
       <button class="btn ghost" id="surpriseBtn" title="Invent something random">🎲 Surprise me</button>
     </div>
@@ -159,7 +160,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.11";
+    const PF_VERSION = "2026-12-06.12";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -780,6 +781,37 @@
       const word = size + thing;
       return (/^[aeiou]/.test(word) ? "an " : "a ") + word + extra;
     }
+    // 🎤 VOICE WISH: say it instead of typing (the browser's own speech recognition;
+    // the button only appears where the browser can do it)
+    (function voiceWish() {
+      const Listen = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const button = el("micBtn");
+      if (!Listen) return;
+      button.hidden = false;
+      let listening = null;
+      button.addEventListener("click", function () {
+        if (listening) { listening.stop(); return; }
+        const ear = new Listen();
+        ear.lang = navigator.language || "en-US";
+        ear.interimResults = true;
+        ear.maxAlternatives = 1;
+        listening = ear;
+        button.textContent = "🔴";
+        el("wishNote").textContent = "🎤 Listening… say something like \"a dragon with a crown\".";
+        el("wishNote").classList.remove("good");
+        ear.onresult = function (event) {
+          const said = Array.from(event.results).map(function (r) { return r[0].transcript; }).join(" ").trim().slice(0, 80);
+          el("wish").value = said;
+          if (event.results[event.results.length - 1].isFinal && said) makeWish(said);
+        };
+        ear.onerror = function (event) {
+          el("wishNote").textContent = event.error === "not-allowed" ? "🎤 The microphone isn't allowed. You can allow it in your browser's settings, or just type." : "🎤 I didn't catch that. Try again, or type it.";
+        };
+        ear.onend = function () { listening = null; button.textContent = "🎤"; };
+        try { ear.start(); } catch (error) { listening = null; button.textContent = "🎤"; }
+      });
+    })();
+
     el("surpriseBtn").addEventListener("click", function () {
       const wish = surpriseWish();
       el("wish").value = wish;

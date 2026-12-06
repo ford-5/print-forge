@@ -226,3 +226,5 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
   #themeBtn, .update-btn { padding: 5px 9px; font-size: 0.8rem; }
   .update-btn { margin-left: 4px; }
 }
+#micBtn { flex: none; padding: 10px 14px; }
+@media (max-width: 520px) { #micBtn { width: 100%; } }
