@@ -69,6 +69,7 @@
       <p id="printGuess" class="info print-guess"></p>
       <button class="btn big" id="downloadBtn">⬇ Download STL file</button>
       <button class="btn ghost big" id="shelfSaveBtn" style="margin-top: 8px;">💾 Save to my creations</button>
+      <button class="btn ghost big" id="shareBtn" style="margin-top: 8px;">🔗 Copy a share link</button>
       <p id="shelfNote" class="note"></p>
     </aside>
 
@@ -158,7 +159,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.9";
+    const PF_VERSION = "2026-12-06.10";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -690,6 +691,61 @@
       }
     }
     el("shelfSaveBtn").addEventListener("click", saveToShelf);
+
+    // =====================================================================
+    // 🔗 SHARE LINKS: the shapes and settings packed into the link itself
+    // (after "#m="), so nothing is uploaded. A link from someone else is
+    // checked carefully before it's used: only real shape kinds and numbers.
+    // =====================================================================
+    const SHAPE_KINDS = ["ball", "box", "cylinder", "cone", "rod", "ring"];
+    function packModel() {
+      const round = function (n) { return Math.round(Number(n) * 10) / 10; };
+      const list = shapes.map(function (sh) {
+        const o = { k: sh.kind, a: sh.at.map(round), s: sh.size.map(round) };
+        if (sh.op === "cut") o.c = 1;
+        if (sh.to) o.t = sh.to.map(round);
+        for (const key of ["turn", "tip", "roll", "blend", "top", "round"]) if (sh[key] !== undefined && sh[key] !== 0) o[key] = round(sh[key]);
+        return o;
+      });
+      const data = { w: el("wish").value.slice(0, 80), n: el("nameText").value.slice(0, 24), b: el("base").checked ? 1 : 0,
+                     kc: el("keychain").checked ? 1 : 0, z: Number(el("size").value) || 50, sh: list };
+      return btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    function unpackModel(text) {
+      try {
+        const json = decodeURIComponent(escape(atob(String(text).replace(/-/g, "+").replace(/_/g, "/"))));
+        const data = JSON.parse(json);
+        if (!data || !Array.isArray(data.sh) || data.sh.length > 200) return null;
+        const num = function (v, lo, hi, d) { const n = Number(v); return isFinite(n) ? Math.min(Math.max(n, lo), hi) : d; };
+        const three = function (v) { return Array.isArray(v) && v.length === 3 ? v.map(function (x) { return num(x, -500, 500, 0); }) : null; };
+        const list = [];
+        for (const o of data.sh) {
+          if (!o || !SHAPE_KINDS.includes(o.k) || !three(o.a) || !three(o.s)) continue;
+          const sh = { kind: o.k, op: o.c ? "cut" : "add", at: three(o.a), size: three(o.s).map(function (x) { return Math.abs(x); }) };
+          if (o.k === "rod") sh.to = three(o.t) || sh.at.slice();
+          for (const key of ["turn", "tip", "roll"]) if (o[key] !== undefined) sh[key] = num(o[key], -360, 360, 0);
+          if (o.blend !== undefined) sh.blend = num(o.blend, 0, 20, 1.2);
+          if (o.top !== undefined) sh.top = num(o.top, 0, 5, 0);
+          if (o.round !== undefined) sh.round = num(o.round, 0, 50, 0.7);
+          list.push(sh);
+        }
+        if (!list.length) return null;
+        return { wish: String(data.w || "").slice(0, 80), name: String(data.n || "").slice(0, 24), base: Boolean(data.b), keychain: Boolean(data.kc),
+                 size: num(data.z, 10, 250, 50), shapes: list };
+      } catch (error) {
+        return null;
+      }
+    }
+    el("shareBtn").addEventListener("click", function () {
+      if (!shapes.length) return;
+      const link = location.origin + location.pathname + "#m=" + packModel();
+      const done = function (ok) {
+        el("shelfNote").textContent = ok ? "🔗 Link copied! Send it to a friend: it opens Print Forge with this model built." : "Copy this link: " + link;
+        el("shelfNote").classList.toggle("good", ok);
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); });
+      else done(false);
+    });
     el("undoBtn").addEventListener("click", undoShapes);
     el("redoBtn").addEventListener("click", redoShapes);
     document.addEventListener("keydown", function (event) {
@@ -769,12 +825,27 @@
       "a fat owl", "a snowman", "a volcano", "a knight", "a mushroom", "an ice cream", "a windmill", "a unicorn", "a cupcake", "a trophy",
       "a goblin with a hat", "an igloo", "a long dragon", "a tower", "a bell", "a spider", "a robot", "a heart", "an elephant", "a skull",
       "a tent", "a fox with a cape", "an anchor", "a bear with a crown"];
+    const shared = location.hash.indexOf("#m=") === 0 ? unpackModel(location.hash.slice(3)) : null;
     const asked = new URLSearchParams(location.search).get("make");
     const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
     const start = asked || MODELS_OF_THE_DAY[day % MODELS_OF_THE_DAY.length];
     el("wish").value = start.slice(0, 80);
     makeWish(el("wish").value);
-    if (!asked) {
+    if (shared) {
+      // Opened from a share link: build exactly what the friend made
+      shapes = shared.shapes;
+      el("wish").value = shared.wish;
+      el("nameText").value = shared.name;
+      el("base").checked = shared.base;
+      el("keychain").checked = shared.keychain;
+      el("size").value = String(shared.size);
+      el("wishNote").textContent = "🔗 Opened from a share link: " + (shared.wish || "a model") + ". Change anything you like!";
+      el("wishNote").classList.add("good");
+      drawShapeList();
+      rebuildSoon(0);
+    } else if (shared === null && location.hash.indexOf("#m=") === 0) {
+      el("wishNote").textContent = "⚠️ That share link looks broken, so here's the model of the day instead.";
+    } else if (!asked) {
       el("wishNote").textContent = "🌟 Model of the day: " + start + "! Change the words, tap an idea, or press 🎲 Surprise me.";
       el("wishNote").classList.remove("good");
     }
