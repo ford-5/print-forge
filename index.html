@@ -142,12 +142,11 @@
 
       <!-- ===== help ===== -->
       <section class="card tips">
-        <h2><span class="step">3</span> Print it</h2>
-        <p>1. Open the .stl file in your printer's software (the "slicer"): Bambu Studio, PrusaSlicer, Cura or Orca Slicer.</p>
-        <p>2. Turn on <strong>supports</strong> ("tree" or "organic" if you have them) for wings, arms and anything hanging in the air.</p>
-        <p>3. Flat things (swords, keys, stars, coins) are made lying down, ready to print.</p>
-        <p>4. Small and detailed? Use 0.08 to 0.12 mm layers, or make it bigger.</p>
-        <p>5. Extra words change things: <em>tall, fat, flat, long</em>, and <em>with wings, horns, a crown, a hat, a sword, a shield, a cape</em>.</p>
+        <h2><span class="step">3</span> Print it: your checklist</h2>
+        <p class="hint">Tick each step as you go (it remembers, so you can come back).</p>
+        <div id="printChecklist" class="checklist"></div>
+        <button class="btn ghost small" id="checklistReset">↺ Start a new print</button>
+        <p class="hint" style="margin-top: 10px;">Extra words change things: <em>tall, fat, flat, long</em>, and <em>with wings, horns, a crown, a hat, a sword, a shield, a cape</em>.</p>
         <details>
           <summary>Everything Print Forge knows how to make</summary>
           <p class="hint" id="allNames"></p>
@@ -166,7 +165,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.14";
+    const PF_VERSION = "2026-12-06.15";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -713,6 +712,54 @@
       }
     }
     el("shelfSaveBtn").addEventListener("click", saveToShelf);
+
+    // ✅ PRINT CHECKLIST: the steps from file to finished print (ticks kept in this browser)
+    const PRINT_STEPS = [
+      "⬇ Download the STL file (the big orange button).",
+      "💻 Open it in your printer's software (the \"slicer\"): Bambu Studio, PrusaSlicer, Cura or Orca Slicer.",
+      "🧭 Check it sits flat on the plate. Flat things (swords, keys, coins) are already lying down.",
+      "🌳 Turn on supports (\"tree\" or \"organic\") if anything hangs in the air: wings, arms, chins.",
+      "📏 Pick the layer height: 0.2 mm is normal; 0.08 to 0.12 mm for small, detailed things.",
+      "🧵 Check there's enough plastic on the spool (see the plastic guess above).",
+      "🧽 Clean the build plate (no dust or fingerprints), so the print sticks.",
+      "▶️ Slice it, send it to the printer, and watch the first layer go down.",
+      "⏳ Wait for it to finish (see the time guess above). Let it cool before you take it off.",
+      "✂️ Snap off the supports gently, then show it off!"
+    ];
+    function renderChecklist() {
+      let done = [];
+      try { done = JSON.parse(localStorage.getItem("printForgeChecklist") || "[]"); } catch (error) { done = []; }
+      if (!Array.isArray(done)) done = [];
+      const box = el("printChecklist");
+      box.textContent = "";
+      PRINT_STEPS.forEach(function (step, i) {
+        const label = document.createElement("label");
+        label.className = "check checklist-step" + (done.includes(i) ? " done" : "");
+        const tick = document.createElement("input");
+        tick.type = "checkbox";
+        tick.checked = done.includes(i);
+        tick.addEventListener("change", function () {
+          const now = tick.checked ? done.concat([i]) : done.filter(function (x) { return x !== i; });
+          try { localStorage.setItem("printForgeChecklist", JSON.stringify(now)); } catch (error) { /* this visit only */ }
+          renderChecklist();
+        });
+        const text = document.createElement("span");
+        text.textContent = (i + 1) + ". " + step;
+        label.append(tick, text);
+        box.append(label);
+      });
+      if (done.length === PRINT_STEPS.length) {
+        const yay = document.createElement("p");
+        yay.className = "note good";
+        yay.textContent = "All done! Your print is ready. 🎉";
+        box.append(yay);
+      }
+    }
+    el("checklistReset").addEventListener("click", function () {
+      try { localStorage.removeItem("printForgeChecklist"); } catch (error) { /* fine */ }
+      renderChecklist();
+    });
+    renderChecklist();
 
     // =====================================================================
     // 🔗 SHARE LINKS: the shapes and settings packed into the link itself

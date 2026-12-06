@@ -246,3 +246,6 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 }
 .stage[data-look="plain"] { background: #e9ecf2; }
 .stage[data-look="plain"] .badge { background: rgba(0, 0, 0, 0.08); color: #333; }
+.checklist { display: grid; gap: 2px; margin: 6px 0 10px; }
+.checklist-step { margin: 2px 0; align-items: flex-start; }
+.checklist-step.done span { text-decoration: line-through; color: var(--soft); }
