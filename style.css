@@ -164,6 +164,14 @@ input[type=checkbox] { accent-color: var(--teal); width: 18px; height: 18px; }
   display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center;
 }
 .shape.cut { background: var(--cut); }
+.shape.hidden-shape { display: none; }
+.shape-tag { font-size: 0.78rem; font-weight: 700; color: var(--soft); }
+.shape-name, .shape-search {
+  font: inherit; font-size: 0.85rem; padding: 5px 8px; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+}
+.shape-name { width: 150px; }
+.shape-search { width: 100%; margin: 10px 0 2px; box-sizing: border-box; }
 .shape select { width: auto; padding: 5px 8px; }
 .group { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 0.8rem; color: var(--soft); }
 .group b { color: var(--ink); font-size: 0.8rem; margin-right: 2px; }

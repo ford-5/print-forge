@@ -126,6 +126,8 @@
         <p class="hint">Every model is made of simple shapes that melt together. <strong>Add</strong> shapes stick on, <strong>Cut</strong> shapes carve a hole (like the inside of a mug). Change any number and it rebuilds. x = left/right, y = front/back (minus is the front), z = up, in millimeters.</p>
         <details id="shapeBox">
           <summary>Show the <span id="shapeCount">0 shapes</span></summary>
+          <input type="search" id="shapeSearch" class="shape-search" placeholder="🔎 Find a shape: left ear, top, cut, ball, #4…" aria-label="Find a shape">
+          <p id="shapeFound" class="hint"></p>
           <div id="shapeList"></div>
         </details>
         <div class="addbar">
@@ -165,7 +167,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.15";
+    const PF_VERSION = "2026-12-06.16";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -300,9 +302,29 @@
       const list = el("shapeList");
       list.textContent = "";
       el("shapeCount").textContent = shapes.length + " shapes";
+      const where = shapePlaces();
       shapes.forEach(function (shape, index) {
         const row = document.createElement("div");
         row.className = "shape" + (shape.op === "cut" ? " cut" : "");
+        // What the 🔎 search looks through: number, kind, add/cut, where it is, and its own name
+        row.dataset.find = ("#" + (index + 1) + " " + KIND_NAMES[shape.kind] + " " + shape.kind + " " +
+          (shape.op === "cut" ? "cut hole" : "add") + " " + where[index] + " " + (shape.name || "")).toLowerCase();
+
+        const tag = document.createElement("span");
+        tag.className = "shape-tag";
+        tag.textContent = "#" + (index + 1) + " · " + where[index];
+        const name = document.createElement("input");
+        name.type = "text";
+        name.className = "shape-name";
+        name.maxLength = 30;
+        name.placeholder = "name it (e.g. left ear)";
+        name.value = shape.name || "";
+        name.addEventListener("change", function () {
+          shape.name = name.value.trim().slice(0, 30);
+          if (!shape.name) delete shape.name;
+          drawShapeList();
+        });
+        row.append(tag, name);
 
         const kind = document.createElement("select");
         for (const k in KIND_NAMES) kind.append(new Option(KIND_NAMES[k], k));
@@ -348,7 +370,40 @@
         row.append(remove);
         list.append(row);
       });
+      filterShapes();
     }
+
+    // Where each shape sits on the model, in plain words ("left top", "front middle"),
+    // compared with the whole model: x minus = left, y minus = front, z = up.
+    function shapePlaces() {
+      if (!shapes.length) return [];
+      const xs = shapes.map(function (s) { return s.at[0]; }), zs = shapes.map(function (s) { return s.at[2]; });
+      const ys = shapes.map(function (s) { return s.at[1]; });
+      const span = function (list) { return Math.max(...list) - Math.min(...list); };
+      const wide = Math.max(span(xs), 4), deep = Math.max(span(ys), 4);
+      const low = Math.min(...zs), tall = Math.max(span(zs), 4);
+      return shapes.map(function (s) {
+        const words = [];
+        if (s.at[0] < -wide * 0.12) words.push("left"); else if (s.at[0] > wide * 0.12) words.push("right");
+        if (s.at[1] < -deep * 0.12) words.push("front"); else if (s.at[1] > deep * 0.12) words.push("back");
+        const up = (s.at[2] - low) / tall;
+        words.push(up > 0.66 ? "top" : up < 0.33 ? "bottom" : "middle");
+        return words.join(" ");
+      });
+    }
+
+    // 🔎 Shape search: every word typed must be found (so "left ear" finds the left ear, not the right one)
+    function filterShapes() {
+      const words = el("shapeSearch").value.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const row of el("shapeList").children) {
+        const match = words.every(function (w) { return row.dataset.find.includes(w); });
+        row.classList.toggle("hidden-shape", !match);
+        if (match) shown++;
+      }
+      el("shapeFound").textContent = words.length ? (shown ? "Found " + shown + " of " + shapes.length + " shapes." : "No shape matches. Try left, right, top, cut, ball…") : "";
+    }
+    el("shapeSearch").addEventListener("input", function () { el("shapeBox").open = true; filterShapes(); });
 
     function addShape(kind) {
       const top = shapes.reduce(function (m, s) { return Math.max(m, s.at[2]); }, 0);
@@ -772,6 +827,7 @@
       const list = shapes.map(function (sh) {
         const o = { k: sh.kind, a: sh.at.map(round), s: sh.size.map(round) };
         if (sh.op === "cut") o.c = 1;
+        if (sh.name) o.nm = String(sh.name).slice(0, 30);
         if (sh.to) o.t = sh.to.map(round);
         for (const key of ["turn", "tip", "roll", "blend", "top", "round"]) if (sh[key] !== undefined && sh[key] !== 0) o[key] = round(sh[key]);
         return o;
@@ -792,6 +848,7 @@
           if (!o || !SHAPE_KINDS.includes(o.k) || !three(o.a) || !three(o.s)) continue;
           const sh = { kind: o.k, op: o.c ? "cut" : "add", at: three(o.a), size: three(o.s).map(function (x) { return Math.abs(x); }) };
           if (o.k === "rod") sh.to = three(o.t) || sh.at.slice();
+          if (typeof o.nm === "string" && o.nm.trim()) sh.name = o.nm.trim().slice(0, 30);
           for (const key of ["turn", "tip", "roll"]) if (o[key] !== undefined) sh[key] = num(o[key], -360, 360, 0);
           if (o.blend !== undefined) sh.blend = num(o.blend, 0, 20, 1.2);
           if (o.top !== undefined) sh.top = num(o.top, 0, 5, 0);
