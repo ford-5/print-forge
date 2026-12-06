@@ -1346,13 +1346,29 @@ function forgePlaque(img, options) {
   return tris;
 }
 
+// 🪙 A coin for size (24 mm across, 2 mm thick, like a big coin), standing next to the model.
+// Its triangles are marked "extra" so the preview paints them grey; it's never in the STL.
+function forgeCoin(modelTris) {
+  const box = measureModel(modelTris);
+  const r = 12, h = 2, seg = 28;
+  const cx = box.max[0] + 6 + r, cy = (box.min[1] + box.max[1]) / 2;
+  const tris = [];
+  const ring = function (i, z) { const a = (i % seg) / seg * Math.PI * 2; return [cx + r * Math.cos(a), cy + r * Math.sin(a), z]; };
+  for (let i = 0; i < seg; i++) {
+    const p0 = ring(i, 0), p1 = ring(i + 1, 0), q0 = ring(i, h), q1 = ring(i + 1, h);
+    tris.push([p0, p1, q1], [p0, q1, q0], [[cx, cy, 0], p1, p0], [[cx, cy, h], q0, q1]);
+  }
+  for (const t of tris) t.extra = true;
+  return tris;
+}
+
 // ---------------------------------------------------------------------
 // 5. PREVIEW: paints the model on a canvas (no 3D library needed)
 // ---------------------------------------------------------------------
 // Every triangle is turned, tilted and flattened onto the screen, then the
 // far ones are painted first and the near ones on top ("painter's method").
 // colors: { model: [r, g, b], shadow: [r, g, b], grid: "css color" }
-function drawModel(canvas, tris, angle, colors) {
+function drawModel(canvas, tris, angle, colors, extra) {
   const ctx = canvas.getContext("2d");
   const w = canvas.width, h = canvas.height;
   ctx.clearRect(0, 0, w, h);
@@ -1361,6 +1377,8 @@ function drawModel(canvas, tris, angle, colors) {
   const base = colors.model || [255, 122, 69];
   const dark = colors.shadow || [40, 30, 60];
 
+  const model = tris;
+  if (extra && extra.length) tris = tris.concat(extra);   // e.g. a coin for size, drawn in grey
   const box = measureModel(tris);
   const center = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
   const extent = Math.max(box.size[0], box.size[1], box.size[2]) || 1;
@@ -1398,11 +1416,12 @@ function drawModel(canvas, tris, angle, colors) {
     if (n[2] > 0.0001) continue;
     const diffuse = Math.max(0, vDot([n[0], n[1], -n[2]], light));
     const rim = Math.pow(1 - Math.abs(n[2]), 3) * 0.35;      // a soft glow on the edges
-    faces.push({ a: a, b: b, c: c, depth: (a[2] + b[2] + c[2]) / 3, light: Math.min(1, 0.18 + 0.82 * diffuse + rim) });
+    faces.push({ a: a, b: b, c: c, depth: (a[2] + b[2] + c[2]) / 3, light: Math.min(1, 0.18 + 0.82 * diffuse + rim), grey: Boolean(t.extra) });
   }
   faces.sort(function (f, g) { return g.depth - f.depth; });
   for (const f of faces) {
-    const mix = function (i) { return Math.round(dark[i] + (base[i] - dark[i]) * f.light); };
+    const col = f.grey ? [200, 200, 205] : base;
+    const mix = function (i) { return Math.round(dark[i] + (col[i] - dark[i]) * f.light); };
     ctx.fillStyle = "rgb(" + mix(0) + "," + mix(1) + "," + mix(2) + ")";
     const a = toScreen(f.a), b = toScreen(f.b), c = toScreen(f.c);
     ctx.beginPath();

@@ -60,6 +60,7 @@
       </div>
       <label class="check"><input type="checkbox" id="base"> Stand it on a round base</label>
       <label class="check"><input type="checkbox" id="keychain"> 🔑 Make it a keychain (adds a loop)</label>
+      <label class="check"><input type="checkbox" id="coinOn" checked> 🪙 Show a coin next to it, to see how big it really is</label>
       <label class="field">✍️ Name text (raised letters on a little plate in front)
         <input type="text" id="nameText" maxlength="24" placeholder="e.g. MIRA">
       </label>
@@ -154,7 +155,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.4";
+    const PF_VERSION = "2026-12-06.5";
     (function updates() {
       const button = document.getElementById("updateBtn");
       document.getElementById("versionText").textContent = "version " + PF_VERSION;
@@ -418,6 +419,7 @@
       const mm = function (n) { return n.toFixed(0); };
       el("forgeStatus").textContent = "✓ Ready · drag to turn";
       el("printGuess").textContent = printGuess(model);
+      updateCoin();
       el("sizeInfo").textContent = mm(box.size[0]) + " × " + mm(box.size[1]) + " × " + mm(box.size[2]) +
         " mm (wide × deep × tall) · " + model.length.toLocaleString() + " triangles · built in " + result.seconds.toFixed(1) + " s";
       draw();
@@ -441,9 +443,11 @@
     }
 
     let lastDrawMs = 0;
+    let coinTris = [];
+    function updateCoin() { coinTris = el("coinOn").checked && model.length ? forgeCoin(model) : []; }
     function draw() {
       const t = performance.now();
-      drawModel(el("preview"), model, angle, MODEL_COLORS);
+      drawModel(el("preview"), model, angle, MODEL_COLORS, coinTris);
       lastDrawMs = performance.now() - t;
     }
 
@@ -677,6 +681,7 @@
     }
     for (const id of ["flip", "puff", "base", "detail", "keychain", "plaque"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     el("nameText").addEventListener("input", function () { rebuildSoon(); });
+    el("coinOn").addEventListener("change", function () { updateCoin(); draw(); });
     el("size").addEventListener("input", function () { rebuildSoon(); });
     el("turn").addEventListener("input", function () {
       stopSpinning();
