@@ -126,6 +126,8 @@
           <button class="btn ghost small" data-add="cone">+ Cone</button>
           <button class="btn ghost small" data-add="rod">+ Rod</button>
           <button class="btn ghost small" data-add="ring">+ Ring</button>
+          <button class="btn ghost small" id="undoBtn" title="Undo the last shape change">↩ Undo</button>
+          <button class="btn ghost small" id="redoBtn" title="Redo it">↪ Redo</button>
         </div>
       </section>
 
@@ -155,7 +157,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.5";
+    const PF_VERSION = "2026-12-06.6";
     (function updates() {
       const button = document.getElementById("updateBtn");
       document.getElementById("versionText").textContent = "version " + PF_VERSION;
@@ -375,7 +377,44 @@
       rebuildTimer = setTimeout(rebuild, wait == null ? 450 : 30);
     }
 
+    // ↩ UNDO / ↪ REDO: every built version of the shape list is remembered (up to 60).
+    const history = [], future = [];
+    let restoring = false;
+    function rememberShapes() {
+      if (restoring) return;
+      const snap = JSON.stringify(shapes);
+      if (history[history.length - 1] === snap) return;
+      history.push(snap);
+      if (history.length > 60) history.shift();
+      future.length = 0;
+      showUndo();
+    }
+    function showUndo() {
+      el("undoBtn").disabled = history.length < 2;
+      el("redoBtn").disabled = !future.length;
+    }
+    function restoreShapes(snap) {
+      restoring = true;
+      shapes = JSON.parse(snap);
+      drawShapeList();
+      rebuild();
+      restoring = false;
+      showUndo();
+    }
+    function undoShapes() {
+      if (history.length < 2) return;
+      future.push(history.pop());
+      restoreShapes(history[history.length - 1]);
+    }
+    function redoShapes() {
+      if (!future.length) return;
+      const snap = future.pop();
+      history.push(snap);
+      restoreShapes(snap);
+    }
+
     function rebuild() {
+      rememberShapes();
       let result;
       try {
         if (el("plaque").checked) {
@@ -631,6 +670,14 @@
       }
     }
     el("shelfSaveBtn").addEventListener("click", saveToShelf);
+    el("undoBtn").addEventListener("click", undoShapes);
+    el("redoBtn").addEventListener("click", redoShapes);
+    document.addEventListener("keydown", function (event) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
+      if (event.target.matches && event.target.matches("input[type=text], textarea")) return;   // typing: let the box undo its own text
+      event.preventDefault();
+      if (event.shiftKey) redoShapes(); else undoShapes();
+    });
 
     // =====================================================================
     // START UP
