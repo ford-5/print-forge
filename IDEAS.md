@@ -23,7 +23,7 @@
 16. 🔨 **Cookie cutters**: the outline of a photo or shape, as a thin wall.
 17. ✅ BUILT · ⚡ **Coasters and badges** with a picture pressed in.
 18. ✅ BUILT · 🔨 **Ornaments** with a hanging hole (holiday trees).
-19. 🔨 **Fridge magnets**: a flat back with a round hole for a magnet.
+19. ✅ BUILT · 🔨 **Fridge magnets**: a flat back with a round hole for a magnet.
 20. 🔨 **Toy vehicles with real spinning wheels** (wheels printed separately, with pins).
 21. 🔨 **Snap-together models**: big models split into parts with pegs and holes.
 22. 🏗️ **Moving joints**: arms and legs that bend, printed in place.

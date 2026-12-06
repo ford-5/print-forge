@@ -84,6 +84,8 @@
         </select>
       </div>
       <label class="check"><input type="checkbox" id="keychain"> 🔑 Make it a keychain (adds a loop)</label>
+      <label class="check"><input type="checkbox" id="magnet"> 🧲 Fridge magnet (a pocket underneath for a 10 × 3 mm round magnet)</label>
+      <p id="magnetNote" class="hint hidden"></p>
       <label class="check"><input type="checkbox" id="coinOn" checked> 🪙 Show a coin next to it, to see how big it really is</label>
       <label class="field">✍️ Name text (raised letters on a little plate in front)
         <input type="text" id="nameText" maxlength="24" placeholder="e.g. MIRA">
@@ -188,7 +190,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.20";
+    const PF_VERSION = "2026-12-06.21";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -613,6 +615,7 @@
           detail: Number(el("detail").value),
           size: Math.max(5, Math.min(300, Number(el("size").value) || 50)),
           base: el("base").checked,
+          magnet: el("magnet").checked,
           baseShape: el("baseShape").value,
           front: photos.front, side: photos.side,
           carve: Number(el("carve").value) / 100,
@@ -638,6 +641,11 @@
       el("forgeStatus").textContent = "✓ Ready · drag to turn";
       el("printGuess").textContent = printGuess(model);
       updateCoin();
+      // 🧲 Did the magnet pocket fit?
+      el("magnetNote").classList.toggle("hidden", !result.magnet);
+      el("magnetNote").textContent = result.magnet === "ok"
+        ? "🧲 Magnet pocket added underneath (10.5 mm wide, 3.2 mm deep). Push the magnet in after printing (a drop of glue helps)."
+        : "🧲 No room for a magnet pocket: the bottom is too thin or too small here. Make it bigger (Size), or pick something flat and solid, like a heart, a star or a big coaster.";
       el("sizeInfo").textContent = mm(box.size[0]) + " × " + mm(box.size[1]) + " × " + mm(box.size[2]) +
         " mm (wide × deep × tall) · " + model.length.toLocaleString() + " triangles · built in " + result.seconds.toFixed(1) + " s";
       draw();
@@ -756,7 +764,7 @@
     function settingsNow() {
       const out = {};
       for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText", "baseShape"]) out[id] = el(id).value;
-      for (const id of ["base", "keychain", "flip", "puff", "plaque"]) out[id] = el(id).checked;
+      for (const id of ["base", "keychain", "flip", "puff", "plaque", "magnet"]) out[id] = el(id).checked;
       return out;
     }
     function thumbnail() {
@@ -787,7 +795,7 @@
       const set = item.settings || {};
       for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText"]) if (set[id] !== undefined) el(id).value = set[id];
       el("baseShape").value = BASE_SHAPES.includes(set.baseShape) ? set.baseShape : "round";
-      for (const id of ["base", "keychain", "flip", "puff", "plaque"]) if (set[id] !== undefined) el(id).checked = Boolean(set[id]);
+      for (const id of ["base", "keychain", "flip", "puff", "plaque", "magnet"]) el(id).checked = Boolean(set[id]) && set[id] !== undefined;
       showSliderValues();
       el("wishNote").textContent = "Opened \"" + item.name + "\" from My creations.";
       el("wishNote").classList.add("good");
@@ -1131,7 +1139,7 @@
     for (const id of ["carve", "relief", "puffDepth"]) {
       el(id).addEventListener("input", function () { showSliderValues(); if (photos.front || photos.side) rebuildSoon(); });
     }
-    for (const id of ["flip", "puff", "base", "detail", "keychain", "plaque"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    for (const id of ["flip", "puff", "base", "detail", "keychain", "plaque", "magnet"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     el("baseShape").addEventListener("change", function () { el("base").checked = true; rebuildSoon(0); });   // picking a shape turns the base on
     el("nameText").addEventListener("input", function () { rebuildSoon(); });
     el("coinOn").addEventListener("change", function () { updateCoin(); draw(); });

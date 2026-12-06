@@ -1269,6 +1269,25 @@ function forgeBuild(shapeList, options) {
     return Math.max(d, floor - z);           // a flat bottom so it sits on the printer bed
   };
 
+  // 🧲 Fridge magnet: a round pocket in the bottom for a 10 mm × 3 mm magnet (10.5 mm wide,
+  // 3.2 mm deep, real size). Only if there's solid model all around it, so it can't break through.
+  let magnet = null;
+  if (options.magnet) {
+    const mm = longest / Math.max(5, Number(options.size) || 50);   // shape units per real millimeter (close enough)
+    const r = 5.25 * mm, depth = 3.2 * mm, wall = 1.2 * mm;
+    let ok = field(center[0], center[1], floor + depth + 0.8 * mm) < 0;   // at least 0.8 mm of roof over the magnet
+    for (let a = 0; a < 8 && ok; a++) {
+      const ang = a * Math.PI / 4;
+      for (const h of [0.3, 1]) if (field(center[0] + Math.cos(ang) * (r + wall), center[1] + Math.sin(ang) * (r + wall), floor + h * depth) > 0) ok = false;
+    }
+    magnet = { r: r, depth: depth, ok: ok };
+  }
+  const sample = magnet && magnet.ok ? function (x, y, z) {
+    const dx = x - center[0], dy = y - center[1];
+    const hole = Math.max(Math.sqrt(dx * dx + dy * dy) - magnet.r, z - (floor + magnet.depth));
+    return Math.max(field(x, y, z), -hole);
+  } : field;
+
   // Sample the field at every grid point.
   const values = new Float32Array(nx * ny * nz);
   for (let k = 0; k < nz; k++) {
@@ -1276,7 +1295,7 @@ function forgeBuild(shapeList, options) {
     for (let j = 0; j < ny; j++) {
       const y = gLo[1] + j * cell;
       let row = (k * ny + j) * nx;
-      for (let i = 0; i < nx; i++) values[row++] = field(gLo[0] + i * cell, y, z);
+      for (let i = 0; i < nx; i++) values[row++] = sample(gLo[0] + i * cell, y, z);
     }
   }
   let tris = forgeDropSpecks(forgeSurfaceNets(values, nx, ny, nz, gLo, cell));
@@ -1292,7 +1311,8 @@ function forgeBuild(shapeList, options) {
     return q;
   };
   tris = tris.map(function (t) { return [place(t[0]), place(t[1]), place(t[2])]; });
-  return { tris: tris, seconds: (Date.now() - started) / 1000, steps: steps, found: !!tris.length };
+  return { tris: tris, seconds: (Date.now() - started) / 1000, steps: steps, found: !!tris.length,
+           magnet: magnet ? (magnet.ok ? "ok" : "no room") : "" };
 }
 
 // Tiny loose bits (the very tip of a horn, a speck in a letter) can't print: drop any
