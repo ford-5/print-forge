@@ -568,6 +568,36 @@ const FORGE_THINGS = {
     return [fBall(0, 0, 22, 40, 40, 40), fCan(0, 0, 44, 10, 10, 6), fRing(0, 0, 51, 10, 2.5, { tip: 90 }),
       fRing(0, 0, 22, 41, 3), fRing(0, 0, 30, 37, 2.5), fRing(0, 0, 14, 37, 2.5)];
   },
+  birthdaycake: function () {
+    const s = [fCan(0, 0, 7, 50, 50, 14), fCan(0, 0, 20, 38, 38, 12), fCan(0, 0, 30.5, 26, 26, 9),
+      fRing(0, 0, 14, 50, 3), fRing(0, 0, 26, 38, 3)];
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; s.push(fRod([Math.cos(a) * 8, Math.sin(a) * 8, 34], [Math.cos(a) * 8, Math.sin(a) * 8, 42], 2.4), fBall(Math.cos(a) * 8, Math.sin(a) * 8, 43.5, 2.6, 2.6, 4)); }
+    return s;
+  },
+  mushroomhouse: function () {
+    return [fCone(0, 0, 13, 26, 26, 26, { top: 0.85 }), fBall(0, 0, 30, 46, 46, 26), fCut(fBox(0, 0, 18, 60, 60, 12)),
+      fCone(0, 0, 13, 26, 26, 26, { top: 0.85 }),
+      fBall(-12, -10, 37, 7, 7, 4), fBall(10, -12, 36, 6, 6, 4), fBall(2, 14, 38, 7, 7, 4),
+      fCut(fBox(0, -12.5, 6, 7, 4, 12)), fCut(fBall(0, -12.5, 12, 7, 4, 7)), fCut(fBall(-7, -11, 17, 4, 4, 4)), fCut(fBall(7, -11, 17, 4, 4, 4))];
+  },
+  spaceship: function () {
+    return [fBall(0, 0, 12, 50, 50, 10), fBall(0, 0, 17, 22, 22, 16), fRing(0, 0, 12, 48, 3),
+      fRod([12, 0, 9], [18, 0, 0], 2.5), fRod([-12, 0, 9], [-18, 0, 0], 2.5), fRod([0, 12, 9], [0, 18, 0], 2.5), fRod([0, -12, 9], [0, -18, 0], 2.5),
+      fBall(14, 0, 12, 4, 4, 4), fBall(-14, 0, 12, 4, 4, 4), fBall(0, 14, 12, 4, 4, 4), fBall(0, -14, 12, 4, 4, 4)];
+  },
+  treehouse: function () {
+    return [fCone(0, 0, 14, 12, 12, 28, { top: 0.75 }), fBox(0, 0, 32, 26, 22, 14, { blend: 0.4 }), fBox(0, -6, 43, 30, 14, 2.4, { tip: 35, blend: 0.3 }), fBox(0, 6, 43, 30, 14, 2.4, { tip: -35, blend: 0.3 }),
+      fCut(fBox(0, -11, 30, 6, 4, 9)), fBall(0, 0, 52, 30, 26, 14), fBall(-12, 4, 49, 14, 14, 10), fBall(12, 4, 49, 14, 14, 10),
+      fRod([-5, -14, 0], [-5, -11.5, 26], 1.8), fRod([5, -14, 0], [5, -11.5, 26], 1.8),
+      fRod([-5, -13.6, 6], [5, -13.6, 6], 1.5), fRod([-5, -13.2, 12], [5, -13.2, 12], 1.5), fRod([-5, -12.8, 18], [5, -12.8, 18], 1.5)];
+  },
+  robotdog: function () {
+    const s = [fBox(0, 0, 16, 16, 30, 12, { blend: 1 }), fBox(0, -19, 22, 13, 12, 11, { blend: 1 }), fBox(0, -26, 19, 8, 6, 5, { blend: 0.8 }),
+      fCut(fBall(-3, -25, 24, 3, 3, 3)), fCut(fBall(3, -25, 24, 3, 3, 3)), fBox(-4, -18, 29, 3, 3, 6, { blend: 0.4 }), fBox(4, -18, 29, 3, 3, 6, { blend: 0.4 }),
+      fRod([0, 14, 20], [0, 22, 28], 3, 2), fBall(0, 22.5, 28.5, 4, 4, 4)];
+    for (const x of [-5.5, 5.5]) for (const y of [-10, 10]) s.push(fBox(x, y, 6, 4.5, 5, 13, { blend: 0.6 }), fBox(x, y - 1, 1, 6, 8, 2, { blend: 0.5 }));
+    return s;
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -584,7 +614,7 @@ const FORGE_SYNONYMS = {
   oak: "tree", bush: "tree", christmas: "pine", fir: "pine", spruce: "pine", toadstool: "mushroom", rose: "flower", tulip: "flower", daisy: "flower",
   boulder: "rock", stone: "rock", gem: "crystal", jewel: "crystal", diamond: "crystal", blade: "sword", knife: "dagger", hatchet: "axe",
   mallet: "hammer", arrow: "bow", d6: "dice", die: "dice", cube: "dice", tombstone: "gravestone", grave: "gravestone",
-  spaceship: "rocket", ufo: "rocket", automobile: "car", racecar: "car", lorry: "truck", sailboat: "boat", pirateship: "ship",
+  ufo: "spaceship", automobile: "car", racecar: "car", lorry: "truck", sailboat: "boat", pirateship: "ship",
   android: "robot", stool: "chair", desk: "table", jar: "pot", flask: "potion", jug: "bottle", treasure: "chest", box: "chest",
   medal: "coin", badge: "token", chick: "bird", parrot: "bird", crow: "bird", raven: "bird", eagle: "bird", chicken: "bird", hen: "bird",
   goose: "duck", salmon: "fish", goldfish: "fish", dolphin: "shark", whale: "shark", tarantula: "spider", serpent: "snake",
@@ -594,7 +624,7 @@ const FORGE_SYNONYMS = {
   phone: "phonestand", stand: "phonestand", tablet: "phonestand", plaque: "sign", nameplate: "sign",
   pencil: "pencilholder", pen: "pencilholder", pencils: "pencilholder", holder: "pencilholder", cookie: "coaster", mat: "coaster",
   bauble: "ornament", decoration: "ornament",
-  cone: "icecream", gelato: "icecream", cup2: "trophy", award: "trophy", prize: "trophy", jackolantern: "pumpkin", muffin: "cupcake", cake: "cupcake",
+  cone: "icecream", gelato: "icecream", cup2: "trophy", award: "trophy", prize: "trophy", jackolantern: "pumpkin", muffin: "cupcake", cake: "birthdaycake", saucer: "spaceship", alien: "spaceship",
   camp: "tent", mill: "windmill", lava: "volcano", mountain: "volcano", snowhouse: "igloo", chime: "bell",
   zombie: "zombie", skeleton: "zombie", undead: "zombie", spirit: "ghost", phantom: "ghost", crescent: "moon", love: "heart"
 };
@@ -622,6 +652,12 @@ function forgeRecipe(text) {
   let name = "";
   if (words.join("").includes("dragonegg")) name = "dragonegg";
   if (words.join("").includes("icecream")) name = "icecream";
+  const joined = words.join("");
+  if (joined.includes("birthdaycake")) name = "birthdaycake";
+  if (joined.includes("mushroomhouse")) name = "mushroomhouse";
+  if (joined.includes("treehouse")) name = "treehouse";
+  if (joined.includes("robotdog")) name = "robotdog";
+  if (joined.includes("flyingsaucer") || joined.includes("spaceship")) name = "spaceship";
   for (let i = words.length - 1; i >= 0 && !name; i--) {   // the LAST noun wins: "wizard tower" is a tower
     const found = lookup(words[i]);
     if (found && !(FORGE_EXTRAS.indexOf(found) >= 0 && i > 0 && words[i - 1] === "with")) name = found;
