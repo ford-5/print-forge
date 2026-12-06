@@ -44,7 +44,7 @@
 33. 🔨 **Dungeon tiles**: floor squares with walls and doors that fit together into a 3D map.
 34. ⚡ **Tower trophies**: a trophy with the Tower floor number you reached.
 35. 🔨 **Monster minis**: any of the 288 monsters as a simple mini.
-36. ⚡ **Dice tower** for game night.
+36. ✅ BUILT · ⚡ **Dice tower** for game night.
 37. 🔨 **Spell effect markers**: a fireball circle, a fog cloud, a wall of fire.
 38. ⚡ **Initiative trackers**: numbered clips for the GM's screen.
 

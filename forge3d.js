@@ -598,6 +598,19 @@ const FORGE_THINGS = {
     for (const x of [-5.5, 5.5]) for (const y of [-10, 10]) s.push(fBox(x, y, 6, 4.5, 5, 13, { blend: 0.6 }), fBox(x, y - 1, 1, 6, 8, 2, { blend: 0.5 }));
     return s;
   },
+  // 🎲 Dice tower for game night: drop a die in the top, it bounces down 3 ramps inside
+  // and rolls out of the door into the tray. (tip > 0 lifts a plate's back end.)
+  dicetower: function () {
+    return [fBox(0, 10, 45, 40, 40, 80, { blend: 0.4 }),
+      fCut(fBox(0, 10, 47, 34, 34, 84, { blend: 0 })),          // hollow inside, open at the top
+      fCut(fBox(0, -9, 14, 30, 6, 18, { blend: 0 })),           // the door at the front, near the bottom
+      fBox(0, 18, 68, 35, 22, 2.5, { tip: 30, blend: 0.5 }),   // ramp 1: from the back wall, down to the front
+      fBox(0, 2, 48, 35, 22, 2.5, { tip: -30, blend: 0.5 }),   // ramp 2: from the front wall, down to the back
+      fBox(0, 18, 26, 35, 22, 2.5, { tip: 30, blend: 0.5 }),   // ramp 3: sends the die out of the door
+      fBox(0, -4, 2, 46, 74, 4, { blend: 0.6 }),                // the floor of the tower and the tray
+      fBox(-21.5, -26, 7, 3, 30, 10, { blend: 0.5 }), fBox(21.5, -26, 7, 3, 30, 10, { blend: 0.5 }),   // tray sides
+      fBox(0, -40, 7, 46, 3, 10, { blend: 0.5 })];              // tray front
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -657,6 +670,7 @@ function forgeRecipe(text) {
   if (joined.includes("mushroomhouse")) name = "mushroomhouse";
   if (joined.includes("treehouse")) name = "treehouse";
   if (joined.includes("robotdog")) name = "robotdog";
+  if (joined.includes("dicetower") || joined.includes("dicetray")) name = "dicetower";
   if (joined.includes("flyingsaucer") || joined.includes("spaceship")) name = "spaceship";
   for (let i = words.length - 1; i >= 0 && !name; i--) {   // the LAST noun wins: "wizard tower" is a tower
     const found = lookup(words[i]);

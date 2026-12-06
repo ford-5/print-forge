@@ -167,7 +167,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.16";
+    const PF_VERSION = "2026-12-06.17";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -253,6 +253,7 @@
     // =====================================================================
     const IDEAS = ["🐉 a dragon", "🧙 a wizard", "🏰 a castle", "🐱 a cat", "☕ a mug", "💰 a treasure chest", "🗡️ a sword", "🍄 a mushroom", "🦉 an owl", "🚀 a rocket", "💀 a skull", "⛄ a snowman"];
 
+    const REAL_SIZES = { dicetower: 110 };   // in mm, the longest side
     function makeWish(text) {
       const recipe = forgeRecipe(text);
       shapes = recipe.shapes;
@@ -262,6 +263,11 @@
       el("base").checked = !!(FORGE_PEOPLE[recipe.name] || FORGE_ANIMALS[recipe.name]);
       el("plaque").checked = false;
       el("puff").checked = !recipe.name;     // no recipe: the photo itself becomes the shape
+      // Some things only work at a real size (a dice tower must fit a real die inside)
+      if (REAL_SIZES[recipe.name]) {
+        el("size").value = String(REAL_SIZES[recipe.name]);
+        el("wishNote").textContent += " Size set to " + REAL_SIZES[recipe.name] + " mm so it really works.";
+      }
       drawShapeList();
       rebuildSoon(0);
     }
