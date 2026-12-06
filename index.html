@@ -30,6 +30,16 @@
       <button class="btn ghost" id="micBtn" title="Say what you want" aria-label="Say what you want" hidden>🎤</button>
       <button class="btn" id="makeBtn">Make it</button>
       <button class="btn ghost" id="surpriseBtn" title="Invent something random">🎲 Surprise me</button>
+      <button class="btn ghost" id="challengeBtn" title="Build something with only a few shapes, against the clock">🏁 Challenge</button>
+    </div>
+    <div id="challengeBar" class="challenge-bar hidden" role="status">
+      <div><strong id="challengeTask"></strong></div>
+      <div class="challenge-stats"><span id="challengeClock">⏱️ 0:00</span> <span id="challengeCount"></span></div>
+      <div class="challenge-buttons">
+        <button class="btn small" id="challengeDone">✅ I'm done!</button>
+        <button class="btn ghost small" id="challengeQuit">✖ Give up</button>
+      </div>
+      <p id="challengeResult" class="note"></p>
     </div>
     <div class="chips" id="ideas"></div>
     <div id="heroRow" class="hidden">
@@ -167,7 +177,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.17";
+    const PF_VERSION = "2026-12-06.18";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -942,6 +952,94 @@
         try { ear.start(); } catch (error) { listening = null; button.textContent = "🎤"; }
       });
     })();
+
+    // =====================================================================
+    // 🏁 CHALLENGE MODE: "build a castle in 10 shapes or less" against the clock.
+    // You start with just a base plate (it counts as a shape!) and add shapes yourself.
+    // =====================================================================
+    const CHALLENGES = [
+      { thing: "castle", max: 10, minutes: 10 }, { thing: "rocket", max: 6, minutes: 6 }, { thing: "snowman", max: 5, minutes: 5 },
+      { thing: "robot", max: 8, minutes: 8 }, { thing: "house", max: 6, minutes: 6 }, { thing: "tree", max: 5, minutes: 5 },
+      { thing: "car", max: 8, minutes: 8 }, { thing: "mushroom", max: 4, minutes: 5 }, { thing: "cat", max: 10, minutes: 10 },
+      { thing: "sword", max: 5, minutes: 5 }, { thing: "boat", max: 7, minutes: 7 }, { thing: "flower", max: 8, minutes: 8 },
+      { thing: "snail", max: 6, minutes: 6 }, { thing: "lighthouse", max: 6, minutes: 6 }, { thing: "ice cream", max: 4, minutes: 4 }
+    ];
+    let challenge = null, challengeTimer = 0;
+    function loadChallengeStars() {
+      try { const saved = JSON.parse(localStorage.getItem("printForgeChallenges") || "{}"); return saved && typeof saved === "object" ? saved : {}; }
+      catch (error) { return {}; }
+    }
+    function startChallenge() {
+      const pick = CHALLENGES[Math.floor(Math.random() * CHALLENGES.length)];
+      challenge = { thing: pick.thing, max: pick.max, seconds: pick.minutes * 60, started: Date.now(), done: false };
+      shapes = [forgeShape("box", [0, 0, 2], [40, 40, 4])];   // a base plate to build on
+      wishName = pick.thing.replace(/\s+/g, "-");
+      el("wish").value = "";
+      el("wishNote").textContent = "";
+      el("plaque").checked = false;
+      el("puff").checked = false;
+      el("base").checked = false;
+      el("shapeBox").open = true;
+      const best = loadChallengeStars()[pick.thing];
+      el("challengeTask").textContent = "🏁 Build a " + pick.thing + " in " + pick.max + " shapes or less!" + (best ? "  (your best: " + "⭐".repeat(best) + ")" : "");
+      el("challengeResult").textContent = "Use the + buttons in step 2 to add shapes, then change their numbers. Press ✅ when it looks like a " + pick.thing + ".";
+      el("challengeResult").classList.remove("good");
+      el("challengeDone").disabled = false;
+      el("challengeBar").classList.remove("hidden");
+      drawShapeList();
+      rebuildSoon(0);
+      clearInterval(challengeTimer);
+      challengeTimer = setInterval(tickChallenge, 500);
+      tickChallenge();
+    }
+    function tickChallenge() {
+      if (!challenge) return;
+      const left = challenge.seconds - Math.floor((Date.now() - challenge.started) / 1000);
+      const shown = Math.abs(left);
+      el("challengeClock").textContent = (left >= 0 ? "⏱️ " : "⏰ Time's up! +") + Math.floor(shown / 60) + ":" + String(shown % 60).padStart(2, "0");
+      el("challengeClock").classList.toggle("late", left < 0);
+      el("challengeCount").textContent = "🧱 " + shapes.length + " / " + challenge.max + " shapes";
+      el("challengeCount").classList.toggle("late", shapes.length > challenge.max);
+    }
+    function finishChallenge() {
+      if (!challenge || challenge.done) return;
+      if (shapes.length < 2) {
+        el("challengeResult").textContent = "🧱 Only the base plate so far: add some shapes with the + buttons in step 2 first!";
+        el("challengeResult").classList.remove("good");
+        return;
+      }
+      if (shapes.length > challenge.max) {
+        el("challengeResult").textContent = "🧱 That's " + shapes.length + " shapes: take away " + (shapes.length - challenge.max) + " (🗑 in step 2) to finish!";
+        el("challengeResult").classList.remove("good");
+        return;
+      }
+      const used = (Date.now() - challenge.started) / 1000;
+      const stars = used <= challenge.seconds / 2 ? 3 : used <= challenge.seconds ? 2 : 1;
+      challenge.done = true;
+      clearInterval(challengeTimer);
+      tickChallenge();
+      const saved = loadChallengeStars();
+      const better = !saved[challenge.thing] || stars > saved[challenge.thing];
+      if (better) {
+        saved[challenge.thing] = stars;
+        try { localStorage.setItem("printForgeChallenges", JSON.stringify(saved)); } catch (error) { /* this visit only */ }
+      }
+      el("challengeResult").textContent = "⭐".repeat(stars) + " " + (stars === 3 ? "Super fast!" : stars === 2 ? "Done in time!" : "Finished (after the timer)!") +
+        " A " + challenge.thing + " in " + shapes.length + " shapes." + (better ? " New best!" : "") + " Save it to your shelf or download it, or press 🏁 for another challenge.";
+      el("challengeResult").classList.add("good");
+      el("challengeDone").disabled = true;
+    }
+    function quitChallenge() {
+      challenge = null;
+      clearInterval(challengeTimer);
+      el("challengeBar").classList.add("hidden");
+    }
+    el("challengeBtn").addEventListener("click", function () {
+      if (challenge && !challenge.done && !confirm("Start a new challenge? This one will be thrown away.")) return;
+      startChallenge();
+    });
+    el("challengeDone").addEventListener("click", finishChallenge);
+    el("challengeQuit").addEventListener("click", quitChallenge);
 
     el("surpriseBtn").addEventListener("click", function () {
       const wish = surpriseWish();
