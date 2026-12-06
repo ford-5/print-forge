@@ -507,6 +507,49 @@ const FORGE_THINGS = {
     }
     return s;
   },
+  // Added in auto mode: party things, treats and places
+  trophy: function () {
+    return [fBox(0, 0, 3, 26, 26, 6, { blend: 0.5 }), fCone(0, 0, 9, 16, 16, 6, { top: 0.6 }), fRod([0, 0, 11], [0, 0, 20], 4),
+      fCone(0, 0, 30, 14, 14, 20, { top: 2.1 }), fCut(fCan(0, 0, 37, 24, 24, 10)),
+      fRing(-14, 0, 31, 12, 3, { tip: 90, turn: 90 }), fRing(14, 0, 31, 12, 3, { tip: 90, turn: 90 })];
+  },
+  bell: function () {
+    return [fCone(0, 0, 16, 34, 34, 26, { top: 0.55 }), fBall(0, 0, 29, 19, 19, 10), fRing(0, 0, 36, 10, 3, { tip: 90 }), fCan(0, 0, 3, 36, 36, 6)];
+  },
+  pumpkin: function () {
+    const s = [];
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 8, Math.sin(a) * 8, 14, 18, 18, 28)); }
+    s.push(fBall(0, 0, 14, 22, 22, 28), fRod([0, 0, 26], [2, 1, 34], 4, 3),
+      fCut(fCone(-6, -15, 18, 6, 4, 6, { tip: 90 })), fCut(fCone(6, -15, 18, 6, 4, 6, { tip: 90 })), fCut(fBox(0, -15, 9, 14, 4, 3)));
+    return s;
+  },
+  cupcake: function () {
+    return [fCone(0, 0, 9, 26, 26, 18, { top: 1.3 }), fBall(0, 0, 21, 34, 34, 14), fBall(0, 0, 28, 24, 24, 10), fBall(0, 0, 33, 13, 13, 9), fBall(0, 0, 38.5, 7, 7, 7)];
+  },
+  icecream: function () {
+    return [fCan(0, 0, 2, 20, 20, 4), fCone(0, 0, 18, 18, 18, 30, { tip: 180 }), fBall(0, 0, 36, 22, 22, 18), fBall(0, 0, 47, 17, 17, 14), fBall(0, -5, 55, 5, 5, 5)];
+  },
+  igloo: function () {
+    return [fBall(0, 0, 0, 44, 44, 40), fCan(0, -20, 6, 14, 14, 14, { tip: 90 }), fCut(fCan(0, -22, 5, 9, 9, 22, { tip: 90 })), fCut(fBall(0, 0, 0, 38, 38, 34))];
+  },
+  tent: function () {
+    return [fBox(0, -7, 12, 36, 18, 2.4, { tip: 50, blend: 0.3 }), fBox(0, 7, 12, 36, 18, 2.4, { tip: -50, blend: 0.3 }), fBox(0, 0, 1, 40, 34, 2, { blend: 0.3 }),
+      fRod([-19, 0, 0], [-19, 0, 25], 2.5), fRod([19, 0, 0], [19, 0, 25], 2.5), fRod([-19, 0, 24], [19, 0, 24], 2.5)];
+  },
+  volcano: function () {
+    return [fCone(0, 0, 14, 50, 46, 28, { top: 0.32 }), fCut(fCan(0, 0, 27, 12, 12, 8)), fBall(0, 0, 28, 10, 10, 6), fBall(6, -4, 30, 5, 5, 5), fBall(-5, 3, 31, 4, 4, 4),
+      fRod([3, -6, 25], [10, -16, 8], 4, 3), fRod([-4, -6, 24], [-12, -14, 6], 3.5, 2.5)];
+  },
+  windmill: function () {
+    const s = [fCone(0, 0, 18, 22, 22, 36, { top: 0.6 }), fCone(0, 0, 41, 16, 16, 10), fCut(fBox(0, -11, 5, 6, 4, 10)), fBall(0, -9, 33, 5, 5, 5)];
+    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; s.push(fBox(Math.cos(a) * 11, -11, 33 + Math.sin(a) * 11, 22, 1.6, 6, { roll: -a * 180 / Math.PI, blend: 0.4 })); }
+    return s;
+  },
+  anchor: function () {
+    // The curve first (a ring with its top half cut off), then the straight parts on top of it
+    return [fRing(0, 4, 2.5, 36, 5), fCut(fBox(0, 14, 2.5, 40, 22, 10)), fRod([0, -14, 2.5], [0, 34, 2.5], 5), fRing(0, 39, 2.5, 12, 4),
+      fBox(0, 27, 2.5, 22, 4, 5, { blend: 0.6 }), fCone(-16, 6, 2.5, 8, 5, 9, { tip: -90 }), fCone(16, 6, 2.5, 8, 5, 9, { tip: -90 })];
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -530,6 +573,8 @@ const FORGE_SYNONYMS = {
   kraken: "octopus", squid: "octopus", teacup: "cup", glass: "cup", bucket: "pot", planet: "egg", ball: "egg", sphere: "egg",
   lamb: "sheep", ox: "bull", calf: "cow", panda: "bear", teddy: "bear", cub: "bear", leopard: "tiger", cheetah: "tiger", jaguar: "tiger",
   hamster: "mouse", gerbil: "mouse", reindeer: "deer", moose: "deer", elk: "deer", mammoth: "elephant", gryphon: "griffon", griffin: "griffon",
+  cone: "icecream", gelato: "icecream", cup2: "trophy", award: "trophy", prize: "trophy", jackolantern: "pumpkin", muffin: "cupcake", cake: "cupcake",
+  camp: "tent", mill: "windmill", lava: "volcano", mountain: "volcano", snowhouse: "igloo", chime: "bell",
   zombie: "zombie", skeleton: "zombie", undead: "zombie", spirit: "ghost", phantom: "ghost", crescent: "moon", love: "heart"
 };
 
@@ -555,6 +600,7 @@ function forgeRecipe(text) {
   };
   let name = "";
   if (words.join("").includes("dragonegg")) name = "dragonegg";
+  if (words.join("").includes("icecream")) name = "icecream";
   for (let i = words.length - 1; i >= 0 && !name; i--) {   // the LAST noun wins: "wizard tower" is a tower
     const found = lookup(words[i]);
     if (found && !(FORGE_EXTRAS.indexOf(found) >= 0 && i > 0 && words[i - 1] === "with")) name = found;
