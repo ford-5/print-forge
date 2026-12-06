@@ -197,3 +197,9 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 .shelf-tools { display: flex; gap: 4px; justify-content: center; }
 .plaque-check { background: var(--teal-soft); padding: 8px 10px; border-radius: 10px; align-items: flex-start; }
 .note.good { color: var(--teal); }
+
+/* ----- update button ----- */
+.update-btn { margin-left: 4px; }
+.tagline + .update-btn { margin-left: 8px; }
+.update-btn.update-ready { background: var(--orange); color: #fff; border-color: var(--orange); }
+@media (max-width: 520px) { .update-btn { margin-left: auto; } }

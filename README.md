@@ -16,4 +16,4 @@ Open `index.html` in a browser, or serve the folder with any simple web server.
 - 🖼️ Glowing photo plaque (lithophane): `forgePlaque` builds a thin standing tile straight from the photo (dark = thick), with a frame and a foot.
 - 📚 My creations: saved in localStorage `printForgeShelf` (shapes, settings and a small picture; photos are not saved).
 - Tiny loose specks are dropped after building (`forgeDropSpecks`).
-
+- 🔄 Update button: when publishing, bump `PF_VERSION` in index.html AND `version.json` (same text), so the button and the automatic check see the new version.

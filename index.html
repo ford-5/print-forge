@@ -18,6 +18,7 @@
     <img class="logo" src="logo.svg" alt="">
     <div class="brand">Print<span>Forge</span></div>
     <div class="tagline">Type it. Shape it. Print it.</div>
+    <button class="btn ghost small update-btn" id="updateBtn" title="Get the newest version of Print Forge">🔄 Update</button>
   </header>
 
   <section class="hero">
@@ -141,9 +142,51 @@
     </div>
   </main>
 
-  <footer>Print Forge · made in your browser, nothing is uploaded</footer>
+  <footer>Print Forge · made in your browser, nothing is uploaded · <span id="versionText"></span></footer>
 
   <script src="forge3d.js"></script>
+  <script>
+    // =====================================================================
+    // 🔄 UPDATES: the website keeps a tiny version.json. When it says a newer
+    // version than this page, the Update button fetches the new files fresh
+    // (skipping the browser's saved copies) and reloads.
+    // When publishing: change PF_VERSION here AND the number in version.json.
+    // =====================================================================
+    const PF_VERSION = "2026-12-06.2";
+    (function updates() {
+      const button = document.getElementById("updateBtn");
+      document.getElementById("versionText").textContent = "version " + PF_VERSION;
+      const newest = function () {
+        return fetch("version.json?t=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) { return data && typeof data.version === "string" ? data.version : null; })
+          .catch(function () { return null; });
+      };
+      const install = function () {
+        button.textContent = "⏳ Updating…";
+        button.disabled = true;
+        const files = ["./", "index.html", "forge3d.js", "style.css", "logo.svg", "manifest.webmanifest"];
+        Promise.all(files.map(function (f) { return fetch(f, { cache: "reload" }).catch(function () { return null; }); }))
+          .then(function () { location.reload(); });
+      };
+      button.addEventListener("click", function () {
+        button.textContent = "⏳ Checking…";
+        newest().then(function (v) {
+          if (!v) { button.textContent = "⚠️ Offline? Try again"; return; }
+          if (v !== PF_VERSION) { install(); return; }
+          button.textContent = "✓ Up to date";
+          setTimeout(function () { button.textContent = "🔄 Update"; }, 3000);
+        });
+      });
+      // Check once by itself: if there's something new, the button says so
+      newest().then(function (v) {
+        if (v && v !== PF_VERSION) {
+          button.textContent = "✨ New version: tap to update";
+          button.classList.add("update-ready");
+        }
+      });
+    })();
+  </script>
   <script>
     const el = function (id) { return document.getElementById(id); };
 
