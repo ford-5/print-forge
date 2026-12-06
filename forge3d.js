@@ -550,6 +550,24 @@ const FORGE_THINGS = {
     return [fRing(0, 4, 2.5, 36, 5), fCut(fBox(0, 14, 2.5, 40, 22, 10)), fRod([0, -14, 2.5], [0, 34, 2.5], 5), fRing(0, 39, 2.5, 12, 4),
       fBox(0, 27, 2.5, 22, 4, 5, { blend: 0.6 }), fCone(-16, 6, 2.5, 8, 5, 9, { tip: -90 }), fCone(16, 6, 2.5, 8, 5, 9, { tip: -90 })];
   },
+  // Handy things (auto mode)
+  phonestand: function () {
+    return [fBox(0, 0, 2, 70, 60, 4, { blend: 0.6 }), fBox(0, 6, 34, 70, 5, 66, { tip: -20, blend: 0.6 }),
+      fBox(0, -20, 7, 70, 5, 10, { blend: 0.6 }), fBox(0, 22, 14, 60, 4, 26, { tip: 40, blend: 0.6 }), fCut(fBox(0, -20, 8, 16, 8, 12))];
+  },
+  sign: function () {
+    return [fBox(0, 0, 2, 80, 30, 4, { blend: 0.5 }), fBox(0, 4, 16, 80, 5, 26, { tip: -25, blend: 0.5 }), fBox(0, 12, 9, 70, 4, 16, { tip: 35, blend: 0.5 })];
+  },
+  pencilholder: function () {
+    return [fCan(0, 0, 25, 40, 40, 50), fCut(fCan(0, 0, 28, 35, 35, 50)), fRing(0, 0, 49, 41, 3), fRing(0, 0, 3, 41, 3)];
+  },
+  coaster: function () {
+    return [fCan(0, 0, 2, 90, 90, 4), fRing(0, 0, 4.5, 88, 3)];
+  },
+  ornament: function () {
+    return [fBall(0, 0, 22, 40, 40, 40), fCan(0, 0, 44, 10, 10, 6), fRing(0, 0, 51, 10, 2.5, { tip: 90 }),
+      fRing(0, 0, 22, 41, 3), fRing(0, 0, 30, 37, 2.5), fRing(0, 0, 14, 37, 2.5)];
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -573,6 +591,9 @@ const FORGE_SYNONYMS = {
   kraken: "octopus", squid: "octopus", teacup: "cup", glass: "cup", bucket: "pot", planet: "egg", ball: "egg", sphere: "egg",
   lamb: "sheep", ox: "bull", calf: "cow", panda: "bear", teddy: "bear", cub: "bear", leopard: "tiger", cheetah: "tiger", jaguar: "tiger",
   hamster: "mouse", gerbil: "mouse", reindeer: "deer", moose: "deer", elk: "deer", mammoth: "elephant", gryphon: "griffon", griffin: "griffon",
+  phone: "phonestand", stand: "phonestand", tablet: "phonestand", plaque: "sign", nameplate: "sign",
+  pencil: "pencilholder", pen: "pencilholder", pencils: "pencilholder", holder: "pencilholder", cookie: "coaster", mat: "coaster",
+  bauble: "ornament", decoration: "ornament",
   cone: "icecream", gelato: "icecream", cup2: "trophy", award: "trophy", prize: "trophy", jackolantern: "pumpkin", muffin: "cupcake", cake: "cupcake",
   camp: "tent", mill: "windmill", lava: "volcano", mountain: "volcano", snowhouse: "igloo", chime: "bell",
   zombie: "zombie", skeleton: "zombie", undead: "zombie", spirit: "ghost", phantom: "ghost", crescent: "moon", love: "heart"
