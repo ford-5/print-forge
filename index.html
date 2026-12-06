@@ -157,7 +157,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.7";
+    const PF_VERSION = "2026-12-06.8";
     (function updates() {
       const button = document.getElementById("updateBtn");
       document.getElementById("versionText").textContent = "version " + PF_VERSION;
@@ -744,9 +744,20 @@
     showSliderValues();
     showHeroes();
     renderShelf();
-    const start = new URLSearchParams(location.search).get("make") || "a dragon";
+    // 🌟 MODEL OF THE DAY: a different wish every day when Print Forge opens (unless a link asks for one)
+    const MODELS_OF_THE_DAY = ["a dragon with a crown", "a tall wizard", "a castle", "a cat with wings", "a pumpkin", "a treasure chest", "a rocket",
+      "a fat owl", "a snowman", "a volcano", "a knight", "a mushroom", "an ice cream", "a windmill", "a unicorn", "a cupcake", "a trophy",
+      "a goblin with a hat", "an igloo", "a long dragon", "a tower", "a bell", "a spider", "a robot", "a heart", "an elephant", "a skull",
+      "a tent", "a fox with a cape", "an anchor", "a bear with a crown"];
+    const asked = new URLSearchParams(location.search).get("make");
+    const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+    const start = asked || MODELS_OF_THE_DAY[day % MODELS_OF_THE_DAY.length];
     el("wish").value = start.slice(0, 80);
     makeWish(el("wish").value);
+    if (!asked) {
+      el("wishNote").textContent = "🌟 Model of the day: " + start + "! Change the words, tap an idea, or press 🎲 Surprise me.";
+      el("wishNote").classList.remove("good");
+    }
   </script>
 </body>
 </html>
