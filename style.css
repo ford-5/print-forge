@@ -266,3 +266,8 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 .challenge-stats { display: flex; justify-content: center; gap: 18px; font-size: 1.15rem; font-weight: 800; margin: 6px 0; }
 .challenge-stats .late { color: #e5484d; }
 .challenge-buttons { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+
+/* ----- 🥛 wall thickness ----- */
+.hollow-row { margin: 8px 0 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.hollow-row label { display: block; font-weight: 700; }
+.hollow-row input[type=range] { width: 100%; }
