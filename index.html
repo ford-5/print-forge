@@ -18,6 +18,7 @@
     <img class="logo" src="logo.svg" alt="">
     <div class="brand">Print<span>Forge</span></div>
     <div class="tagline">Type it. Shape it. Print it.</div>
+    <button class="btn ghost small" id="themeBtn" title="Light, dark, or follow the computer">🌗</button>
     <button class="btn ghost small update-btn" id="updateBtn" title="Get the newest version of Print Forge">🔄 Update</button>
   </header>
 
@@ -157,7 +158,26 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.8";
+    const PF_VERSION = "2026-12-06.9";
+
+    // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
+    (function themeSwitch() {
+      const button = document.getElementById("themeBtn");
+      const names = { auto: "🌗 Auto", light: "☀️ Light", dark: "🌙 Dark" };
+      let mode = "auto";
+      try { mode = localStorage.getItem("printForgeTheme") || "auto"; } catch (error) { /* auto */ }
+      const apply = function () {
+        if (mode === "auto") document.documentElement.removeAttribute("data-theme");
+        else document.documentElement.setAttribute("data-theme", mode);
+        button.textContent = names[mode] || names.auto;
+      };
+      button.addEventListener("click", function () {
+        mode = mode === "auto" ? "light" : mode === "light" ? "dark" : "auto";
+        try { localStorage.setItem("printForgeTheme", mode); } catch (error) { /* this visit only */ }
+        apply();
+      });
+      apply();
+    })();
     (function updates() {
       const button = document.getElementById("updateBtn");
       document.getElementById("versionText").textContent = "version " + PF_VERSION;
