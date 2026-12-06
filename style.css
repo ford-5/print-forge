@@ -205,3 +205,4 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 @media (max-width: 520px) { .update-btn { margin-left: auto; } }
 #surpriseBtn { flex: none; }
 @media (max-width: 520px) { #surpriseBtn { width: 100%; } }
+.print-guess { margin-top: -6px; }

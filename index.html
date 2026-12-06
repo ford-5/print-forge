@@ -64,6 +64,7 @@
         <input type="text" id="nameText" maxlength="24" placeholder="e.g. MIRA">
       </label>
       <p id="sizeInfo" class="info"></p>
+      <p id="printGuess" class="info print-guess"></p>
       <button class="btn big" id="downloadBtn">⬇ Download STL file</button>
       <button class="btn ghost big" id="shelfSaveBtn" style="margin-top: 8px;">💾 Save to my creations</button>
       <p id="shelfNote" class="note"></p>
@@ -153,7 +154,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.3";
+    const PF_VERSION = "2026-12-06.4";
     (function updates() {
       const button = document.getElementById("updateBtn");
       document.getElementById("versionText").textContent = "version " + PF_VERSION;
@@ -416,9 +417,27 @@
       const box = measureModel(model);
       const mm = function (n) { return n.toFixed(0); };
       el("forgeStatus").textContent = "✓ Ready · drag to turn";
+      el("printGuess").textContent = printGuess(model);
       el("sizeInfo").textContent = mm(box.size[0]) + " × " + mm(box.size[1]) + " × " + mm(box.size[2]) +
         " mm (wide × deep × tall) · " + model.length.toLocaleString() + " triangles · built in " + result.seconds.toFixed(1) + " s";
       draw();
+    }
+
+    // ⏱️ A rough guess of plastic and print time. The model's volume comes from its
+    // triangles (each one, with the middle of the model, makes a little pyramid).
+    // Printers fill the inside only partly (walls + about 15% infill), so the plastic is
+    // roughly 35% of the solid volume (a bit more for small, mostly-wall models).
+    // PLA weighs 1.24 g per cm³; printers lay down about 12 to 30 g an hour.
+    function printGuess(tris) {
+      let vol = 0;
+      for (const t of tris) vol += vDot(t[0], vCross(t[1], t[2])) / 6;
+      const cm3 = Math.abs(vol) / 1000;
+      if (!cm3) return "";
+      const fill = cm3 < 5 ? 0.6 : cm3 < 30 ? 0.45 : 0.35;
+      const grams = Math.max(1, Math.round(cm3 * 1.24 * fill));
+      const time = function (minutes) { return minutes < 60 ? Math.max(5, Math.round(minutes / 5) * 5) + " min" : (minutes / 60).toFixed(minutes < 600 ? 1 : 0).replace(/\.0$/, "") + " h"; };
+      const fast = grams / 30 * 60 + 8, slow = grams / 12 * 60 + 12;   // + warming up
+      return "⏱️ About " + grams + " g of plastic · roughly " + time(fast) + " to " + time(slow) + " to print (faster printers are at the low end).";
     }
 
     let lastDrawMs = 0;
