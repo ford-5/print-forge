@@ -715,7 +715,58 @@ const FORGE_EXTRAS = ["wings", "horns", "crown", "hat", "sword", "shield", "staf
 // The round foot every chess piece stands on
 function forgeChessBase() { return [fCan(0, 0, 2, 22, 22, 4, { blend: 0.6 }), fCan(0, 0, 5, 18, 18, 3, { blend: 0.6 })]; }
 
-function forgeRecipe(text) {
+// 🥞 STACK MODE: "a cat on a pumpkin", "a dragon on top of a tower". Both are built, the top
+// one is shrunk if it's much wider than the bottom one, and it's lowered to sit on its top.
+function forgeStack(text) {
+  const m = /^(.*?)\s+(?:sitting on|standing on|on top of|on)\s+(.+)$/i.exec(String(text || "").trim());
+  if (!m) return null;
+  const topPart = forgeRecipe(m[1], true), bottomPart = forgeRecipe(m[2], true);
+  if (!topPart.name || !bottomPart.name) return null;
+  // "a crown on a cat": animals and people already know how to WEAR a crown (it goes on the head)
+  if (topPart.name === "crown" && (FORGE_ANIMALS[bottomPart.name] || FORGE_PEOPLE[bottomPart.name])) return forgeRecipe(m[2] + " with a crown", true);
+  const bounds = function (list) {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const sh of list) {
+      if (sh.op === "cut") continue;
+      const c = forgeCompile(sh);
+      for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], c.lo[i]); hi[i] = Math.max(hi[i], c.hi[i]); }
+    }
+    return { lo: lo, hi: hi, w: Math.max(hi[0] - lo[0], hi[1] - lo[1]) };
+  };
+  const b = bounds(bottomPart.shapes), t = bounds(topPart.shapes);
+  // It sits on the bottom thing's HIGHEST part (a cat's head, a tower's roof), not just the middle
+  let support = null;
+  for (const sh of bottomPart.shapes) {
+    if (sh.op === "cut") continue;
+    const c = forgeCompile(sh);
+    if (!support || c.hi[2] > support.hi[2]) support = c;
+  }
+  const supportW = Math.max(support.hi[0] - support.lo[0], support.hi[1] - support.lo[1]);
+  // Things you WEAR (a crown on a skull) are sized to the head and pushed down onto it;
+  // everything else just sits on top, no wider than the thing under it.
+  const worn = /^(crown|ring)$/.test(topPart.name);
+  const scale = worn ? (supportW * 0.95) / Math.max(1, t.w) : Math.min(1, Math.max(supportW * 1.3, b.w * 0.6) / Math.max(1, t.w));
+  // pressed in a little (more for wide things like a crown on a round head), so they're one piece
+  const sink = worn ? 0.45 * (t.hi[2] - t.lo[2]) * scale : Math.max(1.5, 0.15 * (t.hi[2] - t.lo[2]) * scale, t.w * scale > b.w * 0.6 ? 0.25 * (t.hi[2] - t.lo[2]) * scale : 0);
+  const cx = (support.lo[0] + support.hi[0]) / 2, cy = (support.lo[1] + support.hi[1]) / 2;
+  const tx = (t.lo[0] + t.hi[0]) / 2, ty = (t.lo[1] + t.hi[1]) / 2;
+  const move = function (p) { return [cx + (p[0] - tx) * scale, cy + (p[1] - ty) * scale, b.hi[2] - sink + (p[2] - t.lo[2]) * scale]; };
+  const moved = topPart.shapes.map(function (sh) {
+    const copy = JSON.parse(JSON.stringify(sh));
+    copy.at = move(copy.at);
+    if (copy.to) copy.to = move(copy.to);
+    if (copy.kind === "rod") copy.size = [copy.size[0] * scale, copy.size[1] * scale, copy.size[2]];
+    else copy.size = copy.size.map(function (v) { return v * scale; });
+    if (copy.blend != null) copy.blend *= scale;
+    return copy;
+  });
+  // the bottom thing's cuts come first; the top thing's own cuts only cut the top thing
+  return { name: topPart.name + "-on-" + bottomPart.name, shapes: bottomPart.shapes.concat(moved),
+           note: "🥞 Stacked: a " + topPart.name + " on a " + bottomPart.name + "." };
+}
+
+function forgeRecipe(text, noStack) {
+  if (!noStack) { const stacked = forgeStack(text); if (stacked) return stacked; }
   const words = String(text || "").toLowerCase().replace(/[^a-z0-9\- ]+/g, " ").split(/\s+/).filter(Boolean);
   const has = {};
   for (const w of words) {
