@@ -668,6 +668,14 @@ const FORGE_THINGS = {
     return forgeChessBase().concat([fCone(0, 0, 17, 18, 18, 28, { top: 0.45 }), fCan(0, 0, 31.5, 14, 14, 2), fCone(0, 0, 37, 12, 12, 10, { top: 1.4 }),
       fCan(0, 0, 42.5, 13, 13, 2), fBox(0, 0, 47.5, 2.8, 2.8, 9, { blend: 0.4 }), fBox(0, 0, 48.5, 8, 2.8, 2.8, { blend: 0.4 })]);
   },
+  // 📦 A box with a lid that really closes. Two pieces side by side in one file, at real size
+  // (88 mm across, so 1 shape mm = 1 real mm): the lid's lip is 0.2 mm smaller on each side
+  // than the inside of the box, so it slides in. Print the lid lip-up, as it lies.
+  lidbox: function () {
+    return [fBox(-24, 0, 15, 40, 40, 30, { blend: 0.3 }), fCut(fBox(-24, 0, 17.01, 36, 36, 30, { blend: 0 })),   // the box: 2 mm walls and floor
+      fBox(24, 0, 1.5, 40, 40, 3, { blend: 0.3 }),                                                            // the lid
+      fBox(24, 0, 5, 35.6, 35.6, 4, { blend: 0 }), fCut(fBox(24, 0, 5.51, 32.4, 32.4, 5, { blend: 0 }))];        // its lip
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -732,6 +740,7 @@ function forgeRecipe(text) {
   if (joined.includes("treehouse")) name = "treehouse";
   if (joined.includes("robotdog")) name = "robotdog";
   if (joined.includes("dicetower") || joined.includes("dicetray")) name = "dicetower";
+  if (/boxwithalid|boxwithlid|lidbox|jewelrybox|jewellerybox|trinketbox|giftbox|boxandlid/.test(joined) || (words.includes("lid") && !name)) name = "lidbox";
   if (joined.includes("chess")) {   // "a chess king", "chess queen", "chess horse"…
     name = /king/.test(joined) ? "chessking" : /queen/.test(joined) ? "chessqueen" : /knight|horse/.test(joined) ? "chessknight" :
       /rook|castle|tower/.test(joined) ? "rook" : /bishop/.test(joined) ? "bishop" : "pawn";
