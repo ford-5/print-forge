@@ -45,7 +45,7 @@
 34. ⚡ **Tower trophies**: a trophy with the Tower floor number you reached.
 35. 🔨 **Monster minis**: any of the 288 monsters as a simple mini.
 36. ✅ BUILT · ⚡ **Dice tower** for game night.
-37. 🔨 **Spell effect markers**: a fireball circle, a fog cloud, a wall of fire.
+37. ✅ BUILT (fireball, fog cloud, wall of fire) · 🔨 **Spell effect markers**: a fireball circle, a fog cloud, a wall of fire.
 38. ⚡ **Initiative trackers**: numbered clips for the GM's screen.
 
 ## 5. Looks and colors

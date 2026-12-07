@@ -701,6 +701,30 @@ const FORGE_THINGS = {
     s.push(fCone(2, 1, 16, 7, 7, 6, { top: 0.1 }), fCone(2, 1, 11, 7, 7, 4, { tip: 180, top: 0.1 }));   // the gem
     return s;
   },
+  // ✨ Spell effect markers for the game table (lay one on the map where the spell goes off)
+  fireball: function () {   // a burst ring with flames all round and a blaze in the middle
+    const s = [fCan(0, 0, 1.5, 60, 60, 3, { blend: 0.4 }), fRing(0, 0, 4, 58, 3.4), fBall(0, 0, 6, 16, 16, 12)];
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, r = 24, h = 7 + (i % 3) * 3;
+      s.push(fCone(Math.cos(a) * r, Math.sin(a) * r, 3 + h / 2, 6, 6, h, { top: 0.05, blend: 0.8 }));
+    }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; s.push(fCone(Math.cos(a) * 4, Math.sin(a) * 4, 13, 5, 5, 10, { top: 0.05 })); }
+    return s;
+  },
+  fogcloud: function () {   // a low, puffy cloud lying on the table
+    const s = [fCan(0, 0, 1.5, 60, 60, 3, { blend: 1 })];
+    const puffs = [[0, 0, 16], [14, 6, 13], [-14, 5, 13], [6, -14, 12], [-8, -13, 12], [17, -9, 10], [-18, -6, 10], [2, 17, 12], [-12, 15, 10], [14, 16, 9]];
+    for (const [x, y, d] of puffs) s.push(fBall(x, y, 4 + d * 0.25, d, d, d * 0.7, { blend: 2.5 }));
+    return s;
+  },
+  walloffire: function () {   // a straight strip of flames to stand on the map
+    const s = [fBox(0, 0, 1.5, 70, 10, 3, { blend: 0.5 })];
+    for (let i = 0; i < 10; i++) {
+      const x = -31.5 + i * 7, h = 10 + ((i * 7) % 4) * 3;
+      s.push(fCone(x, 0, 3 + h / 2, 7, 7, h, { top: 0.05, blend: 1 }));
+    }
+    return s;
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -726,7 +750,7 @@ const FORGE_SYNONYMS = {
   hamster: "mouse", gerbil: "mouse", reindeer: "deer", moose: "deer", elk: "deer", mammoth: "elephant", gryphon: "griffon", griffin: "griffon",
   phone: "phonestand", stand: "phonestand", tablet: "phonestand", plaque: "sign", nameplate: "sign",
   pencil: "pencilholder", pen: "pencilholder", pencils: "pencilholder", holder: "pencilholder", cookie: "coaster", mat: "coaster",
-  bauble: "ornament", decoration: "ornament", loot: "treasurepile", hoard: "treasurepile", gold: "treasurepile", coins: "treasurepile",
+  bauble: "ornament", decoration: "ornament", loot: "treasurepile", fog: "fogcloud", mist: "fogcloud", flames: "walloffire", hoard: "treasurepile", gold: "treasurepile", coins: "treasurepile",
   lamp: "lantern", candle: "lantern", beacon: "lighthouse", slug: "snail", raincloud: "cloud", sky: "cloud",
   cone: "icecream", gelato: "icecream", cup2: "trophy", award: "trophy", prize: "trophy", jackolantern: "pumpkin", muffin: "cupcake", cake: "birthdaycake", saucer: "spaceship", alien: "spaceship",
   camp: "tent", mill: "windmill", lava: "volcano", mountain: "volcano", snowhouse: "igloo", chime: "bell",
@@ -818,6 +842,9 @@ function forgeRecipe(text, noStack) {
   if (joined.includes("dicetower") || joined.includes("dicetray")) name = "dicetower";
   if (/boxwithalid|boxwithlid|lidbox|jewelrybox|jewellerybox|trinketbox|giftbox|boxandlid/.test(joined) || (words.includes("lid") && !name)) name = "lidbox";
   if (/treasurepile|pileoftreasure|pileofgold|pileofcoins|treasurehoard/.test(joined)) name = "treasurepile";
+  if (/walloffire|firewall/.test(joined)) name = "walloffire";
+  if (/fogcloud|cloudoffog|fogmarker/.test(joined)) name = "fogcloud";
+  if (/fireball/.test(joined)) name = "fireball";
   if (joined.includes("chess")) {   // "a chess king", "chess queen", "chess horse"…
     name = /king/.test(joined) ? "chessking" : /queen/.test(joined) ? "chessqueen" : /knight|horse/.test(joined) ? "chessknight" :
       /rook|castle|tower/.test(joined) ? "rook" : /bishop/.test(joined) ? "bishop" : "pawn";
