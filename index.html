@@ -46,6 +46,15 @@
       <p class="note">🐉 Your Dragon Table heroes (tap one to make their mini):</p>
       <div class="chips" id="heroChips"></div>
     </div>
+    <div id="weekBuild" class="week-build">
+      <span class="week-tag">🏆 Build of the week</span>
+      <strong id="weekTitle"></strong>
+      <span id="weekWhy" class="note"></span>
+      <div class="week-buttons">
+        <button class="btn small" id="weekMake">🔨 Make it</button>
+        <button class="btn ghost small" id="weekDownload">⬇️ Download it</button>
+      </div>
+    </div>
     <p id="wishNote" class="note"></p>
   </section>
 
@@ -193,7 +202,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.26";
+    const PF_VERSION = "2026-12-06.27";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -1368,6 +1377,59 @@
     showHeroes();
     renderShelf();
     // 🌟 MODEL OF THE DAY: a different wish every day when Print Forge opens (unless a link asks for one)
+    // 🏆 BUILD OF THE WEEK: one special ready-made build (with its settings) that changes every Monday.
+    // Great for a YouTube video: "this week's build", with a one-click download.
+    const WEEK_BUILDS = [
+      { title: "Lighthouse on a rock", wish: "a lighthouse", size: 90, base: true, baseShape: "rock", why: "A desk lighthouse: prints without supports." },
+      { title: "Snail keychain", wish: "a snail", size: 40, keychain: true, why: "Small, cute and quick to print (about 20 minutes)." },
+      { title: "Dice tower for game night", wish: "a dice tower", size: 110, why: "Drop a die in the top and watch it tumble out." },
+      { title: "Heart fridge magnet", wish: "a heart", size: 50, magnet: true, why: "With a pocket for a 10 × 3 mm magnet." },
+      { title: "Wizard on a grassy hill", wish: "a tall wizard", size: 60, base: true, baseShape: "hill", why: "A game piece that stands on its own little hill." },
+      { title: "Lantern night light", wish: "a lantern", size: 70, why: "Put a tea light behind it for a cozy glow." },
+      { title: "Name plate for your desk", wish: "a sign", size: 80, name: "HERO", why: "Change the name text to yours." },
+      { title: "Pencil holder", wish: "a pencil holder", size: 80, why: "Try the 🥛 wall thickness slider: thicker walls are stronger." },
+      { title: "Dragon on a hexagon", wish: "a dragon with a crown", size: 70, base: true, baseShape: "hex", why: "A mini that fits on a hex game board." },
+      { title: "Cloud keychain", wish: "a cloud", size: 40, keychain: true, why: "A happy little cloud for your bag." },
+      { title: "Cat on a square base", wish: "a cat", size: 55, base: true, baseShape: "square", why: "Paint it like your own cat with 🎨 Colors." },
+      { title: "Birthday cake", wish: "a birthday cake", size: 60, why: "A present for someone's birthday." }
+    ];
+    function weekBuild() {
+      const now = new Date();
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+      const week = Math.floor(monday.getTime() / (7 * 86400000));
+      return WEEK_BUILDS[((week % WEEK_BUILDS.length) + WEEK_BUILDS.length) % WEEK_BUILDS.length];
+    }
+    function makeWeekBuild() {
+      const b = weekBuild();
+      el("wish").value = b.wish;
+      makeWish(b.wish);   // (it picks the shapes; the week's own settings go on top)
+      el("size").value = String(b.size);
+      el("base").checked = Boolean(b.base);
+      el("baseShape").value = b.baseShape || "round";
+      el("keychain").checked = Boolean(b.keychain);
+      el("magnet").checked = Boolean(b.magnet);
+      el("nameText").value = b.name || "";
+      el("wishNote").textContent = "🏆 Build of the week: " + b.title + ". " + b.why;
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    }
+    (function showWeekBuild() {
+      const b = weekBuild();
+      el("weekTitle").textContent = b.title;
+      el("weekWhy").textContent = b.why;
+      el("weekMake").addEventListener("click", makeWeekBuild);
+      el("weekDownload").addEventListener("click", function () {
+        makeWeekBuild();
+        // wait for the build to finish, then download it
+        let waited = 0;
+        const check = setInterval(function () {
+          waited += 100;
+          if (!/Building/.test(el("forgeStatus").textContent) && model.length) { clearInterval(check); download(); }
+          else if (waited > 8000) clearInterval(check);
+        }, 100);
+      });
+    })();
+
     const MODELS_OF_THE_DAY = ["a dragon with a crown", "a tall wizard", "a castle", "a cat with wings", "a pumpkin", "a treasure chest", "a rocket",
       "a fat owl", "a snowman", "a volcano", "a knight", "a mushroom", "an ice cream", "a windmill", "a unicorn", "a cupcake", "a trophy",
       "a goblin with a hat", "an igloo", "a long dragon", "a tower", "a bell", "a spider", "a robot", "a heart", "an elephant", "a skull",

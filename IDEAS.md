@@ -56,7 +56,7 @@
 43. ✅ BUILT · ⚡ **Dark / light theme switch** button.
 
 ## 6. For your YouTube channel
-44. ⭐⚡ **Build of the week**: a model you make in a video, with a "Download it" link.
+44. ✅ BUILT · ⭐⚡ **Build of the week**: a model you make in a video, with a "Download it" link.
 45. ⚡ **Turntable video**: the 3D model spins slowly so you can screen-record it.
 46. 🔨 **Before / after**: shapes only next to the photo-sculpted version, side by side.
 47. ✅ BUILT · ⚡ **Challenge mode**: "make a castle in 10 shapes or less", with a timer.

@@ -704,7 +704,9 @@ function forgeRecipe(text) {
   if (joined.includes("flyingsaucer") || joined.includes("spaceship")) name = "spaceship";
   for (let i = words.length - 1; i >= 0 && !name; i--) {   // the LAST noun wins: "wizard tower" is a tower
     const found = lookup(words[i]);
-    if (found && !(FORGE_EXTRAS.indexOf(found) >= 0 && i > 0 && words[i - 1] === "with")) name = found;
+    // "with a crown" / "with wings": an extra after "with" is something the thing WEARS, not the thing itself
+    const afterWith = words.slice(0, i).indexOf("with") >= 0;
+    if (found && !(FORGE_EXTRAS.indexOf(found) >= 0 && afterWith)) name = found;
   }
   if (name && FORGE_EXTRAS.indexOf(name) >= 0 && FORGE_THINGS[name]) delete has[name];
 

@@ -284,3 +284,14 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 /* ----- 🔎 click a part to find it ----- */
 .shape.found-flash { outline: 3px solid var(--orange); box-shadow: 0 0 18px var(--orange); transition: box-shadow 0.3s; }
 #preview { cursor: pointer; }
+
+/* ----- 🏆 build of the week ----- */
+.week-build { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; margin: 14px auto 0; max-width: 680px;
+  padding: 10px 14px; border-radius: 14px; border: 2px dashed var(--orange); }
+.week-tag { font-weight: 800; color: var(--orange); }
+.week-build .note { margin: 0; flex-basis: 100%; text-align: center; }
+.week-buttons { display: flex; gap: 8px; }
+
+/* the row under the 3D picture wraps instead of pushing the turn slider off the page */
+.turnbar { flex-wrap: wrap; }
+.turnbar input[type=range] { flex: 1 1 140px; min-width: 0; }
