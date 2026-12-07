@@ -101,6 +101,8 @@
           </select>
         </label>
       </div>
+      <label class="field">🫧 Smoothness <output id="smoothValue">normal</output>
+        <input type="range" id="smooth" min="0" max="300" step="10" value="100" aria-label="Smoothness"></label>
       <div class="base-row">
         <label class="check"><input type="checkbox" id="base"> Stand it on a base:</label>
         <select id="baseShape" aria-label="Base shape">
@@ -216,7 +218,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-07.2";
+    const PF_VERSION = "2026-12-07.3";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -701,6 +703,7 @@
           base: el("base").checked,
           magnet: el("magnet").checked,
           baseShape: el("baseShape").value,
+          smooth: Number(el("smooth").value) / 100,
           front: photos.front, side: photos.side,
           carve: Number(el("carve").value) / 100,
           relief: Number(el("relief").value) / 10,
@@ -929,7 +932,7 @@
     }
     function settingsNow() {
       const out = {};
-      for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText", "baseShape"]) out[id] = el(id).value;
+      for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText", "baseShape", "smooth"]) out[id] = el(id).value;
       for (const id of ["base", "keychain", "flip", "puff", "plaque", "magnet"]) out[id] = el(id).checked;
       return out;
     }
@@ -960,6 +963,8 @@
       el("wish").value = item.wish || item.name;
       const set = item.settings || {};
       for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText"]) if (set[id] !== undefined) el(id).value = set[id];
+      el("smooth").value = set.smooth !== undefined ? String(set.smooth) : "100";
+      showSmooth();
       el("baseShape").value = BASE_SHAPES.includes(set.baseShape) ? set.baseShape : "round";
       for (const id of ["base", "keychain", "flip", "puff", "plaque", "magnet"]) el(id).checked = Boolean(set[id]) && set[id] !== undefined;
       showSliderValues();
@@ -1401,6 +1406,11 @@
                          "Use a tiny brush (or a toothpick) for eyes and small dots.", "When it's dry, a clear varnish keeps the paint from chipping."]) add("p", "✔ " + tip).className = "tip";
     }
     el("paintGuideBtn").addEventListener("click", openPaintGuide);
+    function showSmooth() {
+      const v = Number(el("smooth").value);
+      el("smoothValue").textContent = v === 0 ? "sharp corners" : v < 70 ? "crisp" : v <= 130 ? "normal" : v < 220 ? "soft" : "very melty";
+    }
+    el("smooth").addEventListener("input", function () { showSmooth(); rebuildSoon(); });
     el("baseShape").addEventListener("change", function () { el("base").checked = true; rebuildSoon(0); });   // picking a shape turns the base on
     el("nameText").addEventListener("input", function () { rebuildSoon(); });
     el("coinOn").addEventListener("change", function () { updateCoin(); draw(); });

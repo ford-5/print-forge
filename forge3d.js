@@ -1143,6 +1143,11 @@ function forgeBuild(shapeList, options) {
       return copy;
     });
   }
+  // 🫧 Smoothness: one slider that makes every join softer (more melted) or crisper
+  const smooth = options.smooth == null || !isFinite(Number(options.smooth)) ? 1 : Math.max(0, Math.min(3, Number(options.smooth)));   // (0 = sharp, so not "|| 1")
+  if (smooth !== 1) usedShapes = usedShapes.map(function (sh) {
+    return Object.assign({}, sh, { blend: (sh.blend != null ? Number(sh.blend) : 1.2) * smooth });
+  });
   const compiled = usedShapes.map(forgeCompile);
   const adds = compiled.filter(function (s) { return !s.cut; });
   // The model's box (before any photo), from the shapes that add material.

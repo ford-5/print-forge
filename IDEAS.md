@@ -35,7 +35,7 @@
 26. 🔨 **Photo → statue mode**: a front photo and a side photo become a small statue.
 27. ⚡ **Remove background helper**: tap the background in the photo to tell it what to cut away.
 28. 🔨 **Draw your own outline**: draw a shape with your finger or mouse and puff it up into 3D.
-29. 🔨 **Smooth and sharpen sliders**: make the photo sculpting softer or crisper.
+29. ✅ BUILT (🫧 Smoothness, for all the shapes) · 🔨 **Smooth and sharpen sliders**: make the photo sculpting softer or crisper.
 30. 🏗️ **Sculpt brush**: push and pull the surface like clay with the mouse.
 
 ## 4. Dragon Table + Print Forge together
