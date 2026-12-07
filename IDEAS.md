@@ -82,6 +82,6 @@ Claude's top picks to build first: **#3 My creations shelf**, **#11 Keychain but
 60. 🏗️ **Two-color keychains**: the name in one color, the plate in another (two files that fit together).
 61. ✅ BUILT · ⚡ **Print checklist**: a step-by-step list next to the download for first-time printer owners.
 62. 🔨 **Pose library**: wave, sit, fly, run for people and animals.
-63. 🔨 **Board-game pieces**: chess sets, checkers and game tokens from any recipe.
+63. ✅ BUILT (chess set) · 🔨 **Board-game pieces**: chess sets, checkers and game tokens from any recipe.
 64. ✅ BUILT · ⚡ **Shape search**: type in the shape list to find "the left ear" fast.
 65. 🏗️ **Print Forge for phones**: a simpler big-button layout for little screens.

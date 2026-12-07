@@ -640,6 +640,32 @@ const FORGE_THINGS = {
     return [fBox(0, 0, 3, 46, 14, 6, { blend: 2 }), fBall(-15, 0, 10, 20, 15, 16), fBall(0, 0, 14, 26, 17, 24),
       fBall(15, 0, 10, 20, 15, 16), fBall(-7, 0, 19, 17, 13, 15), fBall(8, 0, 20, 18, 13, 16)];
   },
+  // ♟️ Chess pieces (say "chess" for the king, queen and knight: those words alone make people)
+  pawn: function () {
+    return forgeChessBase().concat([fCone(0, 0, 11.5, 14, 14, 13, { top: 0.45 }), fCan(0, 0, 18.5, 12, 12, 2), fBall(0, 0, 24, 12, 12, 12)]);
+  },
+  rook: function () {
+    return forgeChessBase().concat([fCone(0, 0, 15, 16, 16, 20, { top: 0.72 }), fCan(0, 0, 27, 16, 16, 6),
+      fCut(fBox(0, 0, 29.5, 20, 3.4, 4, { blend: 0 })), fCut(fBox(0, 0, 29.5, 3.4, 20, 4, { blend: 0 })), fCut(fCan(0, 0, 30, 10, 10, 3, { blend: 0 }))]);
+  },
+  bishop: function () {
+    return forgeChessBase().concat([fCone(0, 0, 15, 15, 15, 22, { top: 0.5 }), fCan(0, 0, 26.5, 13, 13, 2), fBall(0, 0, 33, 11, 11, 15),
+      fBall(0, 0, 41.5, 3.6, 3.6, 3.6), fCut(fBox(2.5, 0, 35, 1.6, 14, 7, { roll: 30, blend: 0 }))]);
+  },
+  chessknight: function () {
+    return forgeChessBase().concat([fCone(0, 0, 12.5, 16, 16, 13, { top: 0.75 }), fBox(0, 1, 23, 10, 12, 16, { tip: -15, blend: 1.5 }),
+      fBox(0, -5, 31, 9, 16, 8, { tip: 20, blend: 1.5 }), fCone(-2.5, 3, 36.5, 3, 3, 5), fCone(2.5, 3, 36.5, 3, 3, 5),
+      fBox(0, 6.5, 27, 3.5, 4, 16, { tip: -15, blend: 0.8 })]);
+  },
+  chessqueen: function () {
+    const s = forgeChessBase().concat([fCone(0, 0, 16, 17, 17, 26, { top: 0.45 }), fCan(0, 0, 29.5, 14, 14, 2), fCone(0, 0, 35, 11, 11, 10, { top: 1.6 }), fBall(0, 0, 42, 5, 5, 5)]);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; s.push(fBall(Math.cos(a) * 7.5, Math.sin(a) * 7.5, 40.5, 3, 3, 3)); }
+    return s;
+  },
+  chessking: function () {
+    return forgeChessBase().concat([fCone(0, 0, 17, 18, 18, 28, { top: 0.45 }), fCan(0, 0, 31.5, 14, 14, 2), fCone(0, 0, 37, 12, 12, 10, { top: 1.4 }),
+      fCan(0, 0, 42.5, 13, 13, 2), fBox(0, 0, 47.5, 2.8, 2.8, 9, { blend: 0.4 }), fBox(0, 0, 48.5, 8, 2.8, 2.8, { blend: 0.4 })]);
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -676,6 +702,9 @@ const FORGE_SYNONYMS = {
 const FORGE_EXTRAS = ["wings", "horns", "crown", "hat", "sword", "shield", "staff", "cape", "tail"];
 
 // Turns "a big dragon with a crown" into { name, shapes, note }.
+// The round foot every chess piece stands on
+function forgeChessBase() { return [fCan(0, 0, 2, 22, 22, 4, { blend: 0.6 }), fCan(0, 0, 5, 18, 18, 3, { blend: 0.6 })]; }
+
 function forgeRecipe(text) {
   const words = String(text || "").toLowerCase().replace(/[^a-z0-9\- ]+/g, " ").split(/\s+/).filter(Boolean);
   const has = {};
@@ -701,6 +730,10 @@ function forgeRecipe(text) {
   if (joined.includes("treehouse")) name = "treehouse";
   if (joined.includes("robotdog")) name = "robotdog";
   if (joined.includes("dicetower") || joined.includes("dicetray")) name = "dicetower";
+  if (joined.includes("chess")) {   // "a chess king", "chess queen", "chess horse"…
+    name = /king/.test(joined) ? "chessking" : /queen/.test(joined) ? "chessqueen" : /knight|horse/.test(joined) ? "chessknight" :
+      /rook|castle|tower/.test(joined) ? "rook" : /bishop/.test(joined) ? "bishop" : "pawn";
+  }
   if (joined.includes("flyingsaucer") || joined.includes("spaceship")) name = "spaceship";
   for (let i = words.length - 1; i >= 0 && !name; i--) {   // the LAST noun wins: "wizard tower" is a tower
     const found = lookup(words[i]);
