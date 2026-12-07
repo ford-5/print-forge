@@ -8,7 +8,7 @@
 3. ✅ BUILT · ⭐🔨 **My creations shelf**: save every model, open it again, rename it, delete it.
 4. ✅ BUILT · ⚡ **Share link**: a link that opens Print Forge with your model already built.
 5. 🔨 **Drag to change shapes**: click a part in the 3D picture and drag to move or stretch it.
-6. ⚡ **Click a part to find it**: clicking the 3D model opens that shape's numbers in the list.
+6. ✅ BUILT · ⚡ **Click a part to find it**: clicking the 3D model opens that shape's numbers in the list.
 7. ✅ BUILT · 🔨 **Mirror tool**: build one side (one arm, one wing) and copy it to the other side.
 8. ✅ BUILT · ⚡ **Real-size check**: shows a coin or a d20 next to your model so you see how big it is.
 9. ✅ BUILT · ⚡ **Print time and plastic guess**: "about 2 hours, about 12 grams of plastic".

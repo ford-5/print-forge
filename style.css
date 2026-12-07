@@ -280,3 +280,7 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 /* ----- 🎨 color by part ----- */
 .paint-check { margin: 0; white-space: nowrap; }
 .shape .paint-pick { width: auto; padding: 5px 6px; }
+
+/* ----- 🔎 click a part to find it ----- */
+.shape.found-flash { outline: 3px solid var(--orange); box-shadow: 0 0 18px var(--orange); transition: box-shadow 0.3s; }
+#preview { cursor: pointer; }

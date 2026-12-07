@@ -1611,14 +1611,17 @@ function drawModel(canvas, tris, angle, colors, extra) {
     if (n[2] > 0.0001) continue;
     const diffuse = Math.max(0, vDot([n[0], n[1], -n[2]], light));
     const rim = Math.pow(1 - Math.abs(n[2]), 3) * 0.35;      // a soft glow on the edges
-    faces.push({ a: a, b: b, c: c, depth: (a[2] + b[2] + c[2]) / 3, light: Math.min(1, 0.18 + 0.82 * diffuse + rim), grey: Boolean(t.extra), paint: t.paint });
+    faces.push({ a: a, b: b, c: c, depth: (a[2] + b[2] + c[2]) / 3, light: Math.min(1, 0.18 + 0.82 * diffuse + rim), grey: Boolean(t.extra), paint: t.paint, tri: t });
   }
   faces.sort(function (f, g) { return g.depth - f.depth; });
+  const onScreen = [];   // remembered so a click can find which triangle is under the mouse (front ones last)
+  canvas.forgeFaces = onScreen;
   for (const f of faces) {
     const col = f.grey ? [200, 200, 205] : f.paint || base;   // paint: 🎨 color by part
     const mix = function (i) { return Math.round(dark[i] + (col[i] - dark[i]) * f.light); };
     ctx.fillStyle = "rgb(" + mix(0) + "," + mix(1) + "," + mix(2) + ")";
     const a = toScreen(f.a), b = toScreen(f.b), c = toScreen(f.c);
+    if (!f.grey) onScreen.push({ a: a, b: b, c: c, tri: f.tri });
     ctx.beginPath();
     ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]);
     ctx.closePath();
