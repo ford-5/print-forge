@@ -72,7 +72,7 @@
 Claude's top picks to build first: **#3 My creations shelf**, **#11 Keychain button**, **#12 Name text**, **#31 Hero minis**, **#25 Photo plaque**.
 
 ## 8. New ideas (added 2026-12-06)
-53. ✅ BUILT (cake, mushroom house, saucer, treehouse, robot dog) · ⚡ **More recipes**: unicorn horn headband, mushroom house, treehouse, dino skeleton, spaceship, robot dog, birthday cake.
+53. ✅ BUILT (cake, mushroom house, saucer, treehouse, robot dog, lighthouse, lantern, snail, cloud) · ⚡ **More recipes**: unicorn horn headband, mushroom house, treehouse, dino skeleton, spaceship, robot dog, birthday cake.
 54. 🔨 **Stack mode**: put one model on top of another (a cat on a pumpkin, a dragon on a tower).
 55. ✅ BUILT · ⚡ **Hollow toggle for mugs and pots**: choose how thick the walls are.
 56. 🔨 **Stamp maker**: a photo or a word turned into a rubber-stamp shape (letters flipped so they print the right way).

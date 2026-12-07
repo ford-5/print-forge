@@ -611,6 +611,35 @@ const FORGE_THINGS = {
       fBox(-21.5, -26, 7, 3, 30, 10, { blend: 0.5 }), fBox(21.5, -26, 7, 3, 30, 10, { blend: 0.5 }),   // tray sides
       fBox(0, -40, 7, 46, 3, 10, { blend: 0.5 })];              // tray front
   },
+  // More things (auto mode, 2026-12-06)
+  lighthouse: function () {
+    return [fCan(0, 0, 3, 36, 36, 6, { blend: 0.6 }), fCone(0, 0, 26, 24, 24, 40, { top: 0.65 }),
+      fRing(0, 0, 15, 22.5, 2.6), fRing(0, 0, 29, 19.8, 2.6),                    // the stripes
+      fCan(0, 0, 47.5, 23, 23, 3, { blend: 0.4 }), fRing(0, 0, 50, 23, 1.6),     // the balcony and its rail
+      fCan(0, 0, 54, 13, 13, 10), fCut(fBox(0, 0, 54.5, 20, 4, 6, { blend: 0 })), fCut(fBox(0, 0, 54.5, 4, 20, 6, { blend: 0 })),   // the lamp room's windows
+      fBall(0, 0, 54, 6, 6, 6),                                                     // the lamp
+      fCone(0, 0, 62, 16, 16, 7), fBall(0, 0, 66.5, 3, 3, 3)];
+  },
+  lantern: function () {
+    const s = [fBox(0, 0, 2, 26, 26, 4, { blend: 0.5 }), fBox(0, 0, 32, 26, 26, 3, { blend: 0.5 }),
+      fCan(0, 0, 10, 8, 8, 12), fBall(0, 0, 18.5, 4.5, 4.5, 7),                    // a candle and its flame
+      fCone(0, 0, 38.5, 28, 28, 10, { top: 0.25 }), fRing(0, 0, 46.5, 11, 2.6, { tip: 90 })];
+    for (const x of [-11, 11]) for (const y of [-11, 11]) s.push(fRod([x, y, 3], [x, y, 31], 2.8));
+    return s;
+  },
+  snail: function () {
+    return [fBall(0, -4, 4, 14, 44, 8, { blend: 1 }),                                 // the foot
+      fBall(0, 6, 15, 20, 22, 24, { blend: 1.2 }),                                   // the shell
+      fRing(-9.6, 6, 15, 16, 2.4, { tip: 90, turn: 90 }), fRing(-11, 6.5, 16, 8, 2.2, { tip: 90, turn: 90 }),   // the spiral, on both sides
+      fRing(9.6, 6, 15, 16, 2.4, { tip: 90, turn: 90 }), fRing(11, 6.5, 16, 8, 2.2, { tip: 90, turn: 90 }),
+      fBall(0, -20, 9, 9, 9, 11, { blend: 1.2 }),                                    // the head
+      fRod([-2.5, -21, 13], [-3.5, -23, 20], 1.7), fRod([2.5, -21, 13], [3.5, -23, 20], 1.7),
+      fBall(-3.5, -23, 21, 3.6, 3.6, 3.6), fBall(3.5, -23, 21, 3.6, 3.6, 3.6)];
+  },
+  cloud: function () {
+    return [fBox(0, 0, 3, 46, 14, 6, { blend: 2 }), fBall(-15, 0, 10, 20, 15, 16), fBall(0, 0, 14, 26, 17, 24),
+      fBall(15, 0, 10, 20, 15, 16), fBall(-7, 0, 19, 17, 13, 15), fBall(8, 0, 20, 18, 13, 16)];
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -622,7 +651,7 @@ const FORGE_THINGS = {
 const FORGE_SYNONYMS = {
   kitty: "cat", doggy: "dog", hound: "dog", puppy: "puppy", stallion: "horse", mare: "horse", piggy: "pig", hare: "rabbit",
   trex: "dinosaur", "t-rex": "dinosaur", dino: "dinosaur", wyrm: "dragon", drake: "dragon", wyvern: "dragon", gecko: "lizard",
-  castle: "castle", fort: "castle", fortress: "castle", keep: "castle", turret: "tower", lighthouse: "tower",
+  castle: "castle", fort: "castle", fortress: "castle", keep: "castle", turret: "tower",
   home: "house", hut: "house", cottage: "house", cabin: "house", shop: "house", tavern: "house", inn: "house",
   oak: "tree", bush: "tree", christmas: "pine", fir: "pine", spruce: "pine", toadstool: "mushroom", rose: "flower", tulip: "flower", daisy: "flower",
   boulder: "rock", stone: "rock", gem: "crystal", jewel: "crystal", diamond: "crystal", blade: "sword", knife: "dagger", hatchet: "axe",
@@ -637,6 +666,7 @@ const FORGE_SYNONYMS = {
   phone: "phonestand", stand: "phonestand", tablet: "phonestand", plaque: "sign", nameplate: "sign",
   pencil: "pencilholder", pen: "pencilholder", pencils: "pencilholder", holder: "pencilholder", cookie: "coaster", mat: "coaster",
   bauble: "ornament", decoration: "ornament",
+  lamp: "lantern", candle: "lantern", beacon: "lighthouse", slug: "snail", raincloud: "cloud", sky: "cloud",
   cone: "icecream", gelato: "icecream", cup2: "trophy", award: "trophy", prize: "trophy", jackolantern: "pumpkin", muffin: "cupcake", cake: "birthdaycake", saucer: "spaceship", alien: "spaceship",
   camp: "tent", mill: "windmill", lava: "volcano", mountain: "volcano", snowhouse: "igloo", chime: "bell",
   zombie: "zombie", skeleton: "zombie", undead: "zombie", spirit: "ghost", phantom: "ghost", crescent: "moon", love: "heart"
