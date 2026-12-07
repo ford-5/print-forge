@@ -276,3 +276,7 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 .base-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .base-row .check { margin: 8px 0; }
 .base-row select { width: auto; padding: 5px 8px; }
+
+/* ----- 🎨 color by part ----- */
+.paint-check { margin: 0; white-space: nowrap; }
+.shape .paint-pick { width: auto; padding: 5px 6px; }

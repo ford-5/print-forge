@@ -64,6 +64,7 @@
           <option value="plain">⬜ Plain</option>
         </select>
         <button class="btn ghost small" id="spinBtn">⏸ Stop</button>
+        <label class="check paint-check"><input type="checkbox" id="colorParts"> 🎨 Colors</label>
         <input id="turn" type="range" min="0" max="360" value="20" aria-label="Turn the model">
       </div>
       <div class="settings">
@@ -190,7 +191,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.21";
+    const PF_VERSION = "2026-12-06.22";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -369,6 +370,21 @@
         op.value = shape.op;
         op.addEventListener("change", function () { shape.op = op.value; drawShapeList(); rebuildSoon(); });
         row.append(kind, op);
+        if (shape.op !== "cut") {
+          const paint = document.createElement("select");
+          paint.className = "paint-pick";
+          paint.title = "Color of this part (turn on 🎨 Colors under the 3D picture)";
+          paint.append(new Option("🎨 –", ""));
+          for (const c of PART_COLORS) paint.append(new Option(c.icon + " " + c.name, c.key));
+          paint.value = shape.color || "";
+          paint.addEventListener("change", function () {
+            if (paint.value) shape.color = paint.value; else delete shape.color;
+            el("colorParts").checked = true;
+            paintModel();
+            draw();
+          });
+          row.append(paint);
+        }
 
         const set = function (list, i) { return function (n) { list[i] = n; }; };
         if (shape.kind === "rod") {
@@ -630,6 +646,8 @@
         return;
       }
       model = result.tris;
+      lastPlaced = result.placed || null;
+      paintModel();
       if (!model.length) {
         el("forgeStatus").textContent = "⚠️ Nothing left";
         el("sizeInfo").textContent = "Everything was cut away or carved off. Add a shape, or turn down the carving.";
@@ -913,6 +931,34 @@
     // checked carefully before it's used: only real shape kinds and numbers.
     // =====================================================================
     const SHAPE_KINDS = ["ball", "box", "cylinder", "cone", "rod", "ring"];
+    // 🎨 COLOR BY PART: each Add shape can have a color; the preview paints every triangle the
+    // color of the shape it's closest to. (The STL file has no colors: this is for planning paint.)
+    const PART_COLORS = [
+      { key: "red", name: "Red", icon: "🟥", rgb: [214, 64, 58] }, { key: "orange", name: "Orange", icon: "🟧", rgb: [245, 140, 50] },
+      { key: "gold", name: "Gold", icon: "🟨", rgb: [240, 196, 60] }, { key: "green", name: "Green", icon: "🟩", rgb: [80, 170, 80] },
+      { key: "blue", name: "Blue", icon: "🟦", rgb: [70, 130, 220] }, { key: "purple", name: "Purple", icon: "🟪", rgb: [150, 100, 210] },
+      { key: "brown", name: "Brown", icon: "🟫", rgb: [130, 85, 55] }, { key: "white", name: "White", icon: "⬜", rgb: [235, 235, 235] },
+      { key: "black", name: "Black", icon: "⬛", rgb: [60, 60, 70] }, { key: "pink", name: "Pink", icon: "🩷", rgb: [240, 140, 190] }
+    ];
+    let lastPlaced = null;
+    function paintModel() {
+      const on = el("colorParts").checked && lastPlaced && !el("plaque").checked;
+      const colored = on ? shapes.filter(function (s) { return s.op !== "cut" && PART_COLORS.some(function (c) { return c.key === s.color; }); }) : [];
+      const adds = on && colored.length ? shapes.filter(function (s) { return s.op !== "cut"; }).map(function (s) {
+        const c = PART_COLORS.find(function (p) { return p.key === s.color; });
+        return { distance: forgeCompile(s).distance, rgb: c ? c.rgb : null };
+      }) : [];
+      const sc = lastPlaced ? lastPlaced.scale : 1, off = lastPlaced ? lastPlaced.offset : [0, 0, 0];
+      for (const t of model) {
+        if (!adds.length) { delete t.paint; continue; }
+        const x = (t[0][0] + t[1][0] + t[2][0]) / 3 / sc + off[0];
+        const y = (t[0][1] + t[1][1] + t[2][1]) / 3 / sc + off[1];
+        const z = (t[0][2] + t[1][2] + t[2][2]) / 3 / sc + off[2];
+        let best = null, bestD = Infinity;
+        for (const a of adds) { const d = a.distance(x, y, z); if (d < bestD) { bestD = d; best = a; } }
+        if (best && best.rgb) t.paint = best.rgb; else delete t.paint;
+      }
+    }
     const BASE_SHAPES = ["round", "square", "hex", "rock", "hill"];
     function packModel() {
       const round = function (n) { return Math.round(Number(n) * 10) / 10; };
@@ -920,6 +966,7 @@
         const o = { k: sh.kind, a: sh.at.map(round), s: sh.size.map(round) };
         if (sh.op === "cut") o.c = 1;
         if (sh.name) o.nm = String(sh.name).slice(0, 30);
+        if (sh.color) o.cl = sh.color;
         if (sh.to) o.t = sh.to.map(round);
         for (const key of ["turn", "tip", "roll", "blend", "top", "round"]) if (sh[key] !== undefined && sh[key] !== 0) o[key] = round(sh[key]);
         return o;
@@ -941,6 +988,7 @@
           const sh = { kind: o.k, op: o.c ? "cut" : "add", at: three(o.a), size: three(o.s).map(function (x) { return Math.abs(x); }) };
           if (o.k === "rod") sh.to = three(o.t) || sh.at.slice();
           if (typeof o.nm === "string" && o.nm.trim()) sh.name = o.nm.trim().slice(0, 30);
+          if (PART_COLORS.some(function (c) { return c.key === o.cl; })) sh.color = o.cl;
           for (const key of ["turn", "tip", "roll"]) if (o[key] !== undefined) sh[key] = num(o[key], -360, 360, 0);
           if (o.blend !== undefined) sh.blend = num(o.blend, 0, 20, 1.2);
           if (o.top !== undefined) sh.top = num(o.top, 0, 5, 0);
@@ -1140,6 +1188,16 @@
       el(id).addEventListener("input", function () { showSliderValues(); if (photos.front || photos.side) rebuildSoon(); });
     }
     for (const id of ["flip", "puff", "base", "detail", "keychain", "plaque", "magnet"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    el("colorParts").addEventListener("change", function () {
+      // Turning colors on with no colors picked: give each part one, so there's something to see
+      if (el("colorParts").checked && !shapes.some(function (s) { return s.color; })) {
+        let i = 0;
+        for (const s of shapes) if (s.op !== "cut") s.color = PART_COLORS[i++ % PART_COLORS.length].key;
+        drawShapeList();
+      }
+      paintModel();
+      draw();
+    });
     el("baseShape").addEventListener("change", function () { el("base").checked = true; rebuildSoon(0); });   // picking a shape turns the base on
     el("nameText").addEventListener("input", function () { rebuildSoon(); });
     el("coinOn").addEventListener("change", function () { updateCoin(); draw(); });

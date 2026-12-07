@@ -49,7 +49,7 @@
 38. ⚡ **Initiative trackers**: numbered clips for the GM's screen.
 
 ## 5. Looks and colors
-39. ⚡ **Color by part** in the preview (red dragon, gold crown).
+39. ✅ BUILT · ⚡ **Color by part** in the preview (red dragon, gold crown).
 40. ✅ BUILT · ⚡ **Different looks for the 3D window**: blueprint, wood desk, outer space.
 41. 🔨 **Multi-color printing**: save each color as its own file for 2-color printers.
 42. ⚡ **Paint guide**: a printable page showing which color to paint each part.

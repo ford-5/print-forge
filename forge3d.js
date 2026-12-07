@@ -1311,7 +1311,9 @@ function forgeBuild(shapeList, options) {
     return q;
   };
   tris = tris.map(function (t) { return [place(t[0]), place(t[1]), place(t[2])]; });
-  return { tris: tris, seconds: (Date.now() - started) / 1000, steps: steps, found: !!tris.length,
+  // (so the page can find which shape each triangle came from: shape point = tri point / scale + offset)
+  const placed = { scale: scale, offset: [mx, my, mz + (lowest > 0 && lowest !== Infinity ? lowest : 0)] };
+  return { tris: tris, placed: placed, seconds: (Date.now() - started) / 1000, steps: steps, found: !!tris.length,
            magnet: magnet ? (magnet.ok ? "ok" : "no room") : "" };
 }
 
@@ -1579,11 +1581,11 @@ function drawModel(canvas, tris, angle, colors, extra) {
     if (n[2] > 0.0001) continue;
     const diffuse = Math.max(0, vDot([n[0], n[1], -n[2]], light));
     const rim = Math.pow(1 - Math.abs(n[2]), 3) * 0.35;      // a soft glow on the edges
-    faces.push({ a: a, b: b, c: c, depth: (a[2] + b[2] + c[2]) / 3, light: Math.min(1, 0.18 + 0.82 * diffuse + rim), grey: Boolean(t.extra) });
+    faces.push({ a: a, b: b, c: c, depth: (a[2] + b[2] + c[2]) / 3, light: Math.min(1, 0.18 + 0.82 * diffuse + rim), grey: Boolean(t.extra), paint: t.paint });
   }
   faces.sort(function (f, g) { return g.depth - f.depth; });
   for (const f of faces) {
-    const col = f.grey ? [200, 200, 205] : base;
+    const col = f.grey ? [200, 200, 205] : f.paint || base;   // paint: 🎨 color by part
     const mix = function (i) { return Math.round(dark[i] + (col[i] - dark[i]) * f.light); };
     ctx.fillStyle = "rgb(" + mix(0) + "," + mix(1) + "," + mix(2) + ")";
     const a = toScreen(f.a), b = toScreen(f.b), c = toScreen(f.c);
