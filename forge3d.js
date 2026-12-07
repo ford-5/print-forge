@@ -676,6 +676,31 @@ const FORGE_THINGS = {
       fBox(24, 0, 1.5, 40, 40, 3, { blend: 0.3 }),                                                            // the lid
       fBox(24, 0, 5, 35.6, 35.6, 4, { blend: 0 }), fCut(fBox(24, 0, 5.51, 32.4, 32.4, 5, { blend: 0 }))];        // its lip
   },
+  // 🦷 A mimic: a treasure chest that's really a monster (mouth open, teeth, a long tongue)
+  mimic: function () {
+    const s = [fBox(0, 0, 8, 34, 22, 16, { blend: 0.4 }), fCut(fBox(0, 0, 15, 29, 17, 8, { blend: 0 })),   // the chest, hollow mouth
+      fBox(0, 5.5, 25.5, 34, 22, 5, { tip: -60, blend: 0.6 }),                                      // the lid, wide open
+      fBall(0, -11, 14, 10, 26, 4.5, { tip: -18, blend: 1 })];                                       // the tongue hanging out
+    for (let i = 0; i < 6; i++) {
+      const x = -12.5 + i * 5;
+      s.push(fCone(x, -8.6, 18, 3.2, 3.2, 4.5));                       // bottom teeth, pointing up
+      s.push(fCone(x + 2.5, 1.5, 30, 3.8, 3.8, 5.5, { tip: 150 }));      // top teeth, pointing down from the lid
+    }
+    s.push(fBall(-7, 6.5, 32.5, 4.5, 4.5, 4.5), fBall(7, 6.5, 32.5, 4.5, 4.5, 4.5));   // eyes on the lid
+    return s;
+  },
+  // 💰 A pile of treasure: a heap of coins with a gem on top
+  treasurepile: function () {
+    const s = [fBall(0, 0, 3, 44, 40, 20, { blend: 1 })];
+    const spots = [[0, 0, 30], [9, 3, 40], [-8, 5, 25], [4, -9, 50], [-6, -7, 35], [14, -4, 45], [-14, 1, 30], [8, 10, 20], [-3, 12, 40], [0, -15, 35]];
+    for (const [x, y, tilt] of spots) {
+      const r = Math.sqrt(x * x / 484 + y * y / 400);
+      const z = 3 + 10 * Math.sqrt(Math.max(0, 1 - r * r)) + 0.6;
+      s.push(fCan(x, y, z, 9, 9, 1.8, { tip: tilt, turn: Math.atan2(y, x) * 180 / Math.PI + 90, blend: 0.3 }));
+    }
+    s.push(fCone(2, 1, 16, 7, 7, 6, { top: 0.1 }), fCone(2, 1, 11, 7, 7, 4, { tip: 180, top: 0.1 }));   // the gem
+    return s;
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -701,7 +726,7 @@ const FORGE_SYNONYMS = {
   hamster: "mouse", gerbil: "mouse", reindeer: "deer", moose: "deer", elk: "deer", mammoth: "elephant", gryphon: "griffon", griffin: "griffon",
   phone: "phonestand", stand: "phonestand", tablet: "phonestand", plaque: "sign", nameplate: "sign",
   pencil: "pencilholder", pen: "pencilholder", pencils: "pencilholder", holder: "pencilholder", cookie: "coaster", mat: "coaster",
-  bauble: "ornament", decoration: "ornament",
+  bauble: "ornament", decoration: "ornament", loot: "treasurepile", hoard: "treasurepile", gold: "treasurepile", coins: "treasurepile",
   lamp: "lantern", candle: "lantern", beacon: "lighthouse", slug: "snail", raincloud: "cloud", sky: "cloud",
   cone: "icecream", gelato: "icecream", cup2: "trophy", award: "trophy", prize: "trophy", jackolantern: "pumpkin", muffin: "cupcake", cake: "birthdaycake", saucer: "spaceship", alien: "spaceship",
   camp: "tent", mill: "windmill", lava: "volcano", mountain: "volcano", snowhouse: "igloo", chime: "bell",
@@ -792,6 +817,7 @@ function forgeRecipe(text, noStack) {
   if (joined.includes("robotdog")) name = "robotdog";
   if (joined.includes("dicetower") || joined.includes("dicetray")) name = "dicetower";
   if (/boxwithalid|boxwithlid|lidbox|jewelrybox|jewellerybox|trinketbox|giftbox|boxandlid/.test(joined) || (words.includes("lid") && !name)) name = "lidbox";
+  if (/treasurepile|pileoftreasure|pileofgold|pileofcoins|treasurehoard/.test(joined)) name = "treasurepile";
   if (joined.includes("chess")) {   // "a chess king", "chess queen", "chess horse"…
     name = /king/.test(joined) ? "chessking" : /queen/.test(joined) ? "chessqueen" : /knight|horse/.test(joined) ? "chessknight" :
       /rook|castle|tower/.test(joined) ? "rook" : /bishop/.test(joined) ? "bishop" : "pawn";

@@ -40,7 +40,7 @@
 
 ## 4. Dragon Table + Print Forge together
 31. ✅ BUILT · ⭐🔨 **Hero minis**: pick a Dragon Table hero and Print Forge builds their figure.
-32. ⭐⚡ **Printable treasure chests** that match the Chest Maker.
+32. ✅ BUILT (🦷 mimic, 💰 treasure pile) · ⭐⚡ **Printable treasure chests** that match the Chest Maker.
 33. 🔨 **Dungeon tiles**: floor squares with walls and doors that fit together into a 3D map.
 34. ⚡ **Tower trophies**: a trophy with the Tower floor number you reached.
 35. 🔨 **Monster minis**: any of the 288 monsters as a simple mini.
