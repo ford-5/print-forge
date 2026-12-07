@@ -52,7 +52,7 @@
 39. ✅ BUILT · ⚡ **Color by part** in the preview (red dragon, gold crown).
 40. ✅ BUILT · ⚡ **Different looks for the 3D window**: blueprint, wood desk, outer space.
 41. 🔨 **Multi-color printing**: save each color as its own file for 2-color printers.
-42. ⚡ **Paint guide**: a printable page showing which color to paint each part.
+42. ✅ BUILT · ⚡ **Paint guide**: a printable page showing which color to paint each part.
 43. ✅ BUILT · ⚡ **Dark / light theme switch** button.
 
 ## 6. For your YouTube channel

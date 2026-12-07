@@ -65,6 +65,7 @@
         </select>
         <button class="btn ghost small" id="spinBtn">⏸ Stop</button>
         <label class="check paint-check"><input type="checkbox" id="colorParts"> 🎨 Colors</label>
+        <button class="btn ghost small" id="paintGuideBtn" title="A page to print: which color goes on which part">🖨️ Paint guide</button>
         <input id="turn" type="range" min="0" max="360" value="20" aria-label="Turn the model">
       </div>
       <div class="settings">
@@ -191,7 +192,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.22";
+    const PF_VERSION = "2026-12-06.23";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -954,6 +955,7 @@
         const x = (t[0][0] + t[1][0] + t[2][0]) / 3 / sc + off[0];
         const y = (t[0][1] + t[1][1] + t[2][1]) / 3 / sc + off[1];
         const z = (t[0][2] + t[1][2] + t[2][2]) / 3 / sc + off[2];
+        if (z < -0.3) { delete t.paint; continue; }   // the stand (below the floor) stays plain
         let best = null, bestD = Infinity;
         for (const a of adds) { const d = a.distance(x, y, z); if (d < bestD) { bestD = d; best = a; } }
         if (best && best.rgb) t.paint = best.rgb; else delete t.paint;
@@ -1198,6 +1200,60 @@
       paintModel();
       draw();
     });
+    // 🖨️ PAINT GUIDE: a printable page with pictures of the colored model from 4 sides and a
+    // list of which color goes on which part (made in a new window from plain text, no HTML).
+    function openPaintGuide() {
+      if (!model.length) return;
+      if (!el("colorParts").checked) { el("colorParts").checked = true; el("colorParts").dispatchEvent(new Event("change")); }
+      const pictures = [];
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 420;
+      for (const turn of [0.35, 1.92, 3.49, 5.06]) {
+        drawModel(canvas, model, turn, LOOKS.plain || MODEL_COLORS, []);
+        try { pictures.push(canvas.toDataURL("image/png")); } catch (error) { /* skip */ }
+      }
+      const where = shapePlaces();
+      const groups = [];
+      shapes.forEach(function (sh, i) {
+        if (sh.op === "cut") return;
+        const color = PART_COLORS.find(function (c) { return c.key === sh.color; });
+        const key = color ? color.key : "";
+        let g = groups.find(function (x) { return x.key === key; });
+        if (!g) { g = { key: key, color: color, parts: [] }; groups.push(g); }
+        g.parts.push((sh.name ? sh.name + " " : "") + "#" + (i + 1) + " " + (KIND_NAMES[sh.kind] || sh.kind).replace(/^\S+\s/, "").toLowerCase() + " (" + where[i] + ")");
+      });
+      const win = window.open("", "_blank");
+      if (!win) { alert("Your browser blocked the new window. Allow pop-ups for Print Forge and try again."); return; }
+      const doc = win.document;
+      doc.title = "Paint guide: " + (el("wish").value || wishName || "my model");
+      const style = doc.createElement("style");
+      style.textContent = "body{font-family:system-ui,sans-serif;margin:24px;color:#222}h1{margin:0 0 4px}" +
+        ".pics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.pics img{width:100%;border:1px solid #ccc;border-radius:8px}" +
+        ".row{display:flex;gap:12px;align-items:flex-start;margin:10px 0;padding:8px;border:1px solid #ddd;border-radius:10px;break-inside:avoid}" +
+        ".dot{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid #555}.tip{color:#555;font-size:14px}" +
+        "@media print{button{display:none}}";
+      doc.head.append(style);
+      const add = function (tag, text, parent) { const n = doc.createElement(tag); if (text !== undefined) n.textContent = text; (parent || doc.body).append(n); return n; };
+      add("h1", "🎨 Paint guide: " + (el("wish").value || wishName || "my model"));
+      add("p", "Made with Print Forge · " + new Date().toLocaleDateString(), null).className = "tip";
+      const print = add("button", "🖨️ Print this page");
+      print.addEventListener("click", function () { win.print(); });
+      const pics = add("div"); pics.className = "pics";
+      for (const src of pictures) { const img = add("img", undefined, pics); img.src = src; img.alt = "The model from one side"; }
+      for (const g of groups) {
+        const row = add("div"); row.className = "row";
+        const dot = add("div", undefined, row); dot.className = "dot";
+        dot.style.background = g.color ? "rgb(" + g.color.rgb.join(",") + ")" : "repeating-linear-gradient(45deg,#eee,#eee 5px,#ccc 5px,#ccc 10px)";
+        const text = add("div", undefined, row);
+        add("strong", g.color ? g.color.icon + " " + g.color.name : "No color picked (your choice!)", text);
+        add("div", g.parts.join(" · "), text).className = "tip";
+      }
+      add("h3", "Painting tips");
+      for (const tip of ["Wash the print with warm soapy water and let it dry.", "Start with a primer spray (grey or white) so the paint sticks.",
+                         "Paint big areas first, small details last. Thin coats are better than one thick one.",
+                         "Use a tiny brush (or a toothpick) for eyes and small dots.", "When it's dry, a clear varnish keeps the paint from chipping."]) add("p", "✔ " + tip).className = "tip";
+    }
+    el("paintGuideBtn").addEventListener("click", openPaintGuide);
     el("baseShape").addEventListener("change", function () { el("base").checked = true; rebuildSoon(0); });   // picking a shape turns the base on
     el("nameText").addEventListener("input", function () { rebuildSoon(); });
     el("coinOn").addEventListener("change", function () { updateCoin(); draw(); });
