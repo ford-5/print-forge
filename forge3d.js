@@ -378,7 +378,8 @@ const FORGE_THINGS = {
     return [fBall(0, 0, 14, 28, 28, 26), fCone(0, 0, 32, 12, 12, 14, { top: 1.5 }), fCut(fCan(0, 0, 30, 10, 10, 50)), fCut(fBall(0, 0, 15, 22, 22, 20))];
   },
   pot: function () {
-    return [fCone(0, 0, 10, 26, 26, 20, { top: 1.3 }), fCan(0, 0, 20, 36, 36, 4), fCut(fCan(0, 0, 14, 28, 28, 20))];
+    // (the hole stops above the floor and leaves 3 mm walls, so the pot stays one piece)
+    return [fCone(0, 0, 10, 26, 26, 20, { top: 1.3 }), fCan(0, 0, 20, 36, 36, 4), fCut(fCan(0, 0, 15, 22, 22, 20))];
   },
   bowl: function () {
     return [fBall(0, 0, 14, 40, 40, 28), fCut(fBall(0, 0, 15, 35, 35, 25)), fCut(fBox(0, 0, 24, 50, 50, 16))];
@@ -439,7 +440,7 @@ const FORGE_THINGS = {
       fCan(11, 14, 6, 12, 12, 4, { tip: 90, turn: 90 }), fCan(-11, 14, 6, 12, 12, 4, { tip: 90, turn: 90 })];
   },
   truck: function () {
-    return [fBox(0, 8, 13, 22, 32, 16, { blend: 0.6 }), fBox(0, -16, 11, 22, 14, 14, { blend: 1 }), fCut(fBox(0, -23, 14, 17, 2, 5)),
+    return [fBox(0, 7.5, 13, 22, 33, 16, { blend: 0.6 }), fBox(0, -15.5, 11, 22, 15, 14, { blend: 1 }), fCut(fBox(0, -23, 14, 17, 2, 5)),
       fCan(11.5, -16, 6, 12, 12, 4, { tip: 90, turn: 90 }), fCan(-11.5, -16, 6, 12, 12, 4, { tip: 90, turn: 90 }),
       fCan(11.5, 14, 6, 12, 12, 4, { tip: 90, turn: 90 }), fCan(-11.5, 14, 6, 12, 12, 4, { tip: 90, turn: 90 })];
   },
@@ -449,10 +450,11 @@ const FORGE_THINGS = {
   },
   ship: function () { return FORGE_THINGS.boat(); },
   robot: function () {
-    return [fBox(4, 0, 7, 6, 8, 14, { blend: 0.3 }), fBox(-4, 0, 7, 6, 8, 14, { blend: 0.3 }), fBox(0, 0, 23, 20, 12, 18, { blend: 0.5 }),
-      fBox(13, 0, 21, 5, 6, 16, { blend: 0.3 }), fBox(-13, 0, 21, 5, 6, 16, { blend: 0.3 }), fBox(0, 0, 38, 14, 12, 11, { blend: 0.5 }),
-      fCut(fBall(-3.5, -6.5, 39, 3.5, 3, 3.5)), fCut(fBall(3.5, -6.5, 39, 3.5, 3, 3.5)), fBox(0, -6, 35, 6, 1.4, 1.4),
-      fRod([0, 0, 43], [0, 0, 49], 1.4), fBall(0, 0, 50, 3.5, 3.5, 3.5), fCan(0, -6, 25, 6, 1.6, 6, { tip: 90 })];
+    // (head, arms and legs overlap the body a little, so it prints as one piece)
+    return [fBox(4, 0, 7.5, 6, 8, 15, { blend: 0.3 }), fBox(-4, 0, 7.5, 6, 8, 15, { blend: 0.3 }), fBox(0, 0, 23, 20, 12, 18, { blend: 0.5 }),
+      fBox(12, 0, 21, 5, 6, 16, { blend: 0.4 }), fBox(-12, 0, 21, 5, 6, 16, { blend: 0.4 }), fBox(0, 0, 37, 14, 12, 11, { blend: 0.5 }),
+      fCut(fBall(-3.5, -6.5, 38, 3.5, 3, 3.5)), fCut(fBall(3.5, -6.5, 38, 3.5, 3, 3.5)), fBox(0, -6, 34, 6, 1.4, 1.4),
+      fRod([0, 0, 41], [0, 0, 48], 1.4), fBall(0, 0, 49, 3.5, 3.5, 3.5), fCan(0, -6, 25, 6, 1.6, 6, { tip: 90 })];
   },
   chair: function () {
     return [fBox(0, 0, 14, 22, 22, 3, { blend: 0.3 }), fBox(8.5, 8.5, 6.5, 3, 3, 13), fBox(-8.5, 8.5, 6.5, 3, 3, 13), fBox(8.5, -8.5, 6.5, 3, 3, 13), fBox(-8.5, -8.5, 6.5, 3, 3, 13),
@@ -480,11 +482,11 @@ const FORGE_THINGS = {
       fBall(-4, -6, 1.5, 6, 10, 3), fBall(4, -6, 1.5, 6, 10, 3)];
   },
   fish: function () {
-    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 3, 16], 4), fBall(0, 0, 22, 10, 32, 20), fCone(0, 22, 22, 2.5, 18, 10, { tip: 90 }), fCone(0, 0, 33, 2, 10, 8, { top: 0.2 }),
+    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 3, 16], 4), fBall(0, 0, 22, 10, 32, 20), fCone(0, 19, 22, 2.5, 18, 10, { tip: 90 }), fCone(0, 0, 33, 2, 10, 8, { top: 0.2 }),
       fBall(-2.6, -10, 24, 3, 3, 3), fBall(2.6, -10, 24, 3, 3, 3)];
   },
   shark: function () {
-    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 3, 19], 4), fBall(0, 0, 21, 11, 44, 13), fCone(0, 26, 24, 2.5, 18, 12, { tip: 100 }), fCone(0, 2, 30, 2.2, 10, 10, { top: 0.15 }),
+    return [fCan(0, 4, 2, 24, 14, 4), fRod([0, 4, 3], [0, 3, 19], 4), fBall(0, 0, 21, 11, 44, 13), fCone(0, 24, 24, 2.5, 18, 12, { tip: 100 }), fCone(0, 2, 30, 2.2, 10, 10, { top: 0.15 }),
       fBox(7, -4, 18, 10, 6, 1.4, { roll: -25 }), fBox(-7, -4, 18, 10, 6, 1.4, { roll: 25 })];
   },
   spider: function () {
@@ -510,7 +512,7 @@ const FORGE_THINGS = {
   // Added in auto mode: party things, treats and places
   trophy: function () {
     return [fBox(0, 0, 3, 26, 26, 6, { blend: 0.5 }), fCone(0, 0, 9, 16, 16, 6, { top: 0.6 }), fRod([0, 0, 11], [0, 0, 20], 4),
-      fCone(0, 0, 30, 14, 14, 20, { top: 2.1 }), fCut(fCan(0, 0, 37, 24, 24, 10)),
+      fCone(0, 0, 30, 14, 14, 20, { top: 2.1 }), fCut(fCan(0, 0, 38, 20, 20, 10)),   // (a narrower hole keeps the cup's walls)
       fRing(-14, 0, 31, 12, 3, { tip: 90, turn: 90 }), fRing(14, 0, 31, 12, 3, { tip: 90, turn: 90 })];
   },
   bell: function () {
