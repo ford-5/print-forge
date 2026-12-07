@@ -164,6 +164,7 @@
           <button class="btn ghost small" data-add="ring">+ Ring</button>
           <button class="btn ghost small" id="undoBtn" title="Undo the last shape change">↩ Undo</button>
           <button class="btn ghost small" id="redoBtn" title="Redo it">↪ Redo</button>
+          <button class="btn ghost small" id="mirrorAllBtn" title="Copy every left-side shape to the right side (if it isn't there yet)">🪞 Mirror left → right</button>
         </div>
       </section>
 
@@ -192,7 +193,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.24";
+    const PF_VERSION = "2026-12-06.25";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -413,7 +414,18 @@
         remove.textContent = "🗑";
         remove.title = "Remove this shape";
         remove.addEventListener("click", function () { shapes.splice(index, 1); drawShapeList(); rebuildSoon(); });
-        row.append(remove);
+        const mirror = document.createElement("button");
+        mirror.className = "btn ghost small";
+        mirror.textContent = "🪞";
+        mirror.title = "Copy this shape to the other side (left ↔ right)";
+        mirror.addEventListener("click", function () {
+          const copy = forgeMirror([shape])[0];
+          if (shape.name) copy.name = mirrorName(shape.name);
+          shapes.splice(index + 1, 0, copy);
+          drawShapeList();
+          rebuildSoon();
+        });
+        row.append(mirror, remove);
         list.append(row);
       });
       filterShapes();
@@ -504,6 +516,38 @@
       el("shapeFound").textContent = words.length ? (shown ? "Found " + shown + " of " + shapes.length + " shapes." : "No shape matches. Try left, right, top, cut, ball…") : "";
     }
     el("shapeSearch").addEventListener("input", function () { el("shapeBox").open = true; filterShapes(); });
+
+    // 🪞 MIRROR: "left ear" becomes "right ear" (and the other way round)
+    function mirrorName(name) {
+      return String(name).replace(/\b(left|right|Left|Right|LEFT|RIGHT)\b/g, function (w) {
+        const map = { left: "right", right: "left", Left: "Right", Right: "Left", LEFT: "RIGHT", RIGHT: "LEFT" };
+        return map[w];
+      }).slice(0, 30);
+    }
+    function mirrorLeftToRight() {
+      const same = function (a, b) {
+        return a.kind === b.kind && a.op === b.op && Math.abs(a.at[0] - b.at[0]) < 0.6 && Math.abs(a.at[1] - b.at[1]) < 0.6 && Math.abs(a.at[2] - b.at[2]) < 0.6;
+      };
+      let added = 0;
+      const result = [];
+      for (const sh of shapes) {
+        result.push(sh);
+        // a left shape (x below 0, or a rod that ends on the left) gets a right twin, unless one is already there
+        const leftSide = sh.at[0] < -0.5 && (!sh.to || sh.to[0] <= 0.5);
+        if (!leftSide) continue;
+        const twin = forgeMirror([sh])[0];
+        if (shapes.some(function (o) { return same(o, twin); })) continue;
+        if (sh.name) twin.name = mirrorName(sh.name);
+        result.push(twin);
+        added++;
+      }
+      shapes = result;
+      drawShapeList();
+      if (added) rebuildSoon(0);
+      el("wishNote").textContent = added ? "🪞 Copied " + added + " shape" + (added > 1 ? "s" : "") + " from the left side to the right." : "🪞 Nothing to copy: every left-side shape already has a twin on the right.";
+      el("wishNote").classList.toggle("good", added > 0);
+    }
+    el("mirrorAllBtn").addEventListener("click", mirrorLeftToRight);
 
     function addShape(kind) {
       const top = shapes.reduce(function (m, s) { return Math.max(m, s.at[2]); }, 0);
