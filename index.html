@@ -58,6 +58,19 @@
     <p id="wishNote" class="note"></p>
   </section>
 
+  <!-- 🎬 TURNTABLE: the model big and slowly spinning, for screen recordings -->
+  <div id="turntable" class="turntable stage hidden" role="dialog" aria-label="Turntable view">
+    <canvas id="turntableCanvas" width="1080" height="1080" aria-label="The model spinning slowly"></canvas>
+    <div class="tt-title" id="ttTitle"></div>
+    <div class="tt-brand">Made with Print Forge</div>
+    <div class="tt-controls">
+      <select id="ttSpeed" aria-label="Spin speed">
+        <option value="0.25">🐢 Slow</option><option value="0.5" selected>Normal</option><option value="1">🐇 Fast</option>
+      </select>
+      <button class="btn small" id="ttClose">✖ Close (Esc)</button>
+    </div>
+  </div>
+
   <main class="workbench">
     <!-- ===== the 3D window and the download ===== -->
     <aside class="viewer card">
@@ -74,6 +87,7 @@
         </select>
         <button class="btn ghost small" id="spinBtn">⏸ Stop</button>
         <label class="check paint-check"><input type="checkbox" id="colorParts"> 🎨 Colors</label>
+        <button class="btn ghost small" id="turntableBtn" title="Full screen and slowly spinning: great for screen-recording a video">🎬 Turntable</button>
         <button class="btn ghost small" id="paintGuideBtn" title="A page to print: which color goes on which part">🖨️ Paint guide</button>
         <input id="turn" type="range" min="0" max="360" value="20" aria-label="Turn the model">
       </div>
@@ -202,7 +216,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-06.27";
+    const PF_VERSION = "2026-12-07.1";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -748,6 +762,39 @@
       drawModel(el("preview"), model, angle, MODEL_COLORS, coinTris);
       lastDrawMs = performance.now() - t;
     }
+
+    // 🎬 TURNTABLE: full screen, the model spins at a steady speed (one turn every few seconds)
+    let ttFrame = 0, ttAngle = 0, ttLast = 0;
+    function openTurntable() {
+      if (!model.length) return;
+      const box = el("turntable");
+      box.dataset.look = el("stage").dataset.look || "blueprint";
+      el("ttTitle").textContent = el("wish").value || wishName || "My model";
+      box.classList.remove("hidden");
+      document.body.classList.add("tt-open");
+      ttAngle = angle; ttLast = performance.now();
+      const step = function (now) {
+        const seconds = Math.min(0.25, (now - ttLast) / 1000);
+        ttLast = now;
+        ttAngle += seconds * Number(el("ttSpeed").value) * Math.PI / 2;   // Normal: about one full turn every 8 seconds
+        drawModel(el("turntableCanvas"), model, ttAngle, MODEL_COLORS, []);
+        ttFrame = requestAnimationFrame(step);
+      };
+      ttFrame = requestAnimationFrame(step);
+      if (box.requestFullscreen) box.requestFullscreen().catch(function () { /* the big overlay is enough */ });
+    }
+    function closeTurntable() {
+      cancelAnimationFrame(ttFrame);
+      el("turntable").classList.add("hidden");
+      document.body.classList.remove("tt-open");
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    }
+    el("turntableBtn").addEventListener("click", openTurntable);
+    el("ttClose").addEventListener("click", closeTurntable);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !el("turntable").classList.contains("hidden")) closeTurntable(); });
+    document.addEventListener("fullscreenchange", function () {
+      if (!document.fullscreenElement && !el("turntable").classList.contains("hidden")) closeTurntable();
+    });
 
     // Spin slowly; big models take longer to paint, so they turn in bigger steps.
     setInterval(function () {

@@ -295,3 +295,15 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 /* the row under the 3D picture wraps instead of pushing the turn slider off the page */
 .turnbar { flex-wrap: wrap; }
 .turnbar input[type=range] { flex: 1 1 140px; min-width: 0; }
+
+/* ----- 🎬 turntable ----- */
+.turntable { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; border-radius: 0; margin: 0; }
+.turntable canvas { width: min(92vw, 86vh); height: min(92vw, 86vh); }
+.tt-title { position: absolute; top: 4vh; left: 0; right: 0; text-align: center; font-size: clamp(22px, 4vw, 46px); font-weight: 800; color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); text-transform: capitalize; }
+.tt-brand { position: absolute; bottom: 3vh; right: 4vw; font-weight: 700; color: rgba(255, 255, 255, 0.8); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+.turntable[data-look="plain"] .tt-title, .turntable[data-look="plain"] .tt-brand { color: #223; text-shadow: none; }
+.tt-controls { position: absolute; bottom: 3vh; left: 4vw; display: flex; gap: 8px; opacity: 0.25; transition: opacity 0.2s; }
+.tt-controls:hover, .tt-controls:focus-within { opacity: 1; }
+.tt-controls select { width: auto; }
+body.tt-open { overflow: hidden; }
