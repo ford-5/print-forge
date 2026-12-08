@@ -307,3 +307,9 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 .tt-controls:hover, .tt-controls:focus-within { opacity: 1; }
 .tt-controls select { width: auto; }
 body.tt-open { overflow: hidden; }
+
+/* ----- ✏️ draw your own outline ----- */
+.draw-box { margin: 10px 0; }
+.draw-box summary { cursor: pointer; font-weight: 700; }
+#drawPad { display: block; width: min(100%, 400px); aspect-ratio: 1; margin: 8px 0; border: 2px solid var(--line); border-radius: 12px;
+  background: #fff; touch-action: none; cursor: crosshair; }

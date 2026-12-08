@@ -149,6 +149,17 @@
             <canvas id="sideMask" class="hidden"></canvas>
           </label>
         </div>
+        <details id="drawBox" class="draw-box">
+          <summary>✏️ Or draw your own outline</summary>
+          <p class="hint">Draw a shape with your finger or mouse and color it in. It gets puffed up into a solid 3D model (great for cookie shapes, signs, animals, your own monster).</p>
+          <canvas id="drawPad" width="400" height="400" aria-label="Drawing pad"></canvas>
+          <div class="addbar">
+            <label class="hint">Brush <input type="range" id="drawSize" min="6" max="60" value="22"></label>
+            <button class="btn ghost small" id="drawEraser">🧽 Eraser</button>
+            <button class="btn ghost small" id="drawClear">🗑 Clear</button>
+            <button class="btn small" id="drawUse">🎈 Puff it up!</button>
+          </div>
+        </details>
         <div class="addbar">
           <button class="btn ghost small hidden" id="frontClear">✖ Remove front photo</button>
           <button class="btn ghost small hidden" id="sideClear">✖ Remove side photo</button>
@@ -218,7 +229,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-07.8";
+    const PF_VERSION = "2026-12-07.9";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -624,6 +635,47 @@
       el("photoNote").classList.toggle("good", !!good);
       rebuildSoon(0);
     }
+
+    // ✏️ DRAW YOUR OWN OUTLINE: a white pad you draw on in black. "Puff it up" turns the drawing
+    // into the front "photo" and puffs it into a solid shape (the same as a puffed photo).
+    (function drawPad() {
+      const pad = el("drawPad"), ctx = pad.getContext("2d");
+      let drawing = false, last = null, erasing = false;
+      const clear = function () { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, pad.width, pad.height); };
+      clear();
+      const at = function (e) { const b = pad.getBoundingClientRect(); return [(e.clientX - b.left) * pad.width / b.width, (e.clientY - b.top) * pad.height / b.height]; };
+      const line = function (a, b) {
+        ctx.strokeStyle = erasing ? "#ffffff" : "#111111";
+        ctx.lineWidth = Number(el("drawSize").value);
+        ctx.lineCap = ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      };
+      pad.addEventListener("pointerdown", function (e) { drawing = true; last = at(e); line(last, last); pad.setPointerCapture(e.pointerId); e.preventDefault(); });
+      pad.addEventListener("pointermove", function (e) { if (!drawing) return; const p = at(e); line(last, p); last = p; });
+      const stop = function () { drawing = false; };
+      pad.addEventListener("pointerup", stop);
+      pad.addEventListener("pointercancel", stop);
+      el("drawEraser").addEventListener("click", function () {
+        erasing = !erasing;
+        el("drawEraser").textContent = erasing ? "✏️ Pencil" : "🧽 Eraser";
+      });
+      el("drawClear").addEventListener("click", clear);
+      el("drawUse").addEventListener("click", function () {
+        const img = new Image();
+        img.onload = function () {
+          el("wish").value = "my drawing";
+          makeWish("my drawing");          // no recipe → a block of clay that the drawing is puffed into
+          el("puff").checked = true;
+          el("plaque").checked = false;
+          photoImages.front = img;
+          wishName = "my-drawing";
+          readPhotos();
+          el("wishNote").textContent = "🎈 Your drawing was puffed up into 3D! Change \"Puffed thickness\" to make it fatter or thinner.";
+          el("wishNote").classList.add("good");
+        };
+        img.src = pad.toDataURL("image/png");
+      });
+    })();
 
     function showSliderValues() {
       el("tolValue").textContent = el("tolerance").value;
