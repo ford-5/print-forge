@@ -1629,6 +1629,43 @@ function forgeLoadHeroes() {
 // so it shows the picture when a light shines through it. It stands up on a little foot.
 // options: { size (mm, the longest side), thin, thick (mm), frame (bool) }. Built directly as
 // triangles (much finer than the shape grid) and already in millimeters.
+// 🍪 COOKIE CUTTER: a thin wall that follows a photo's (or drawing's) outline, standing up from a
+// wider rim you press on. Real millimeters: the longest side is options.size (default 70 mm).
+// The wall is 1.2 mm thick and 14 mm tall; the rim is 5 mm wide and 2.4 mm thick.
+function forgeCookieCutter(photo, options) {
+  const size = Math.max(30, Math.min(150, Number(options && options.size) || 70));
+  const b = photo.box;
+  const bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1;
+  const mm = size / Math.max(bw, bh);                       // millimeters per photo pixel
+  const midU = (b.x0 + b.x1 + 1) / 2, midV = (b.y0 + b.y1 + 1) / 2;
+  const wall = 0.6, tall = 14, rimW = 5, rimT = 2.4;
+  const edge = function (x, y) {                            // + outside, - inside, in mm
+    const u = midU + x / mm, v = midV - y / mm;
+    const outU = Math.max(0, -u, u - (photo.w - 1)), outV = Math.max(0, -v, v - (photo.h - 1));
+    return forgeSample(photo.edgeDist, photo.w, photo.h, u, v) * mm + Math.sqrt(outU * outU + outV * outV) * mm;
+  };
+  const field = function (x, y, z) {
+    const e = edge(x, y);
+    const blade = Math.max(Math.abs(e) - wall, z - tall, -z);
+    const rim = Math.max(Math.abs(e - (rimW / 2 - wall)) - rimW / 2, z - rimT, -z);   // reaches outward from the wall
+    return Math.min(blade, rim);
+  };
+  const W = bw * mm + 2 * (rimW + 3), H = bh * mm + 2 * (rimW + 3);
+  const cell = Math.max(0.35, Math.max(W, H) / 180);   // fine enough for a 1.2 mm wall, without a huge file
+  const origin = [-W / 2, -H / 2, -cell * 2];
+  const nx = Math.ceil(W / cell) + 1, ny = Math.ceil(H / cell) + 1, nz = Math.ceil((tall + cell * 4) / cell) + 1;
+  const values = new Float32Array(nx * ny * nz);
+  for (let k = 0; k < nz; k++) {
+    const z = origin[2] + k * cell;
+    for (let j = 0; j < ny; j++) {
+      const y = origin[1] + j * cell;
+      let row = (k * ny + j) * nx;
+      for (let i = 0; i < nx; i++) values[row++] = field(origin[0] + i * cell, y, z);
+    }
+  }
+  return forgeDropSpecks(forgeSurfaceNets(values, nx, ny, nz, origin, cell));
+}
+
 function forgePlaque(img, options) {
   const size = Math.max(30, Math.min(250, Number(options.size) || 100));
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;

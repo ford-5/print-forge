@@ -20,7 +20,7 @@
 13. ✅ BUILT · ⚡ **Name plates**: a little stand with a name, for desks or game tables.
 14. ✅ BUILT · ⚡ **Phone stand** in any shape (a dragon holding your phone).
 15. ✅ BUILT · 🔨 **Pencil holder / cup / planter** shapes with the inside hollowed out.
-16. 🔨 **Cookie cutters**: the outline of a photo or shape, as a thin wall.
+16. ✅ BUILT · 🔨 **Cookie cutters**: the outline of a photo or shape, as a thin wall.
 17. ✅ BUILT · ⚡ **Coasters and badges** with a picture pressed in.
 18. ✅ BUILT · 🔨 **Ornaments** with a hanging hole (holiday trees).
 19. ✅ BUILT · 🔨 **Fridge magnets**: a flat back with a round hole for a magnet.

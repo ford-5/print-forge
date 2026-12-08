@@ -158,6 +158,7 @@
             <button class="btn ghost small" id="drawEraser">🧽 Eraser</button>
             <button class="btn ghost small" id="drawClear">🗑 Clear</button>
             <button class="btn small" id="drawUse">🎈 Puff it up!</button>
+            <button class="btn ghost small" id="drawCookie">🍪 Cookie cutter</button>
           </div>
         </details>
         <div class="addbar">
@@ -165,6 +166,7 @@
           <button class="btn ghost small hidden" id="sideClear">✖ Remove side photo</button>
         </div>
         <p id="photoNote" class="note"></p>
+        <label class="check plaque-check"><input type="checkbox" id="cookie"> 🍪 Make a <strong>cookie cutter</strong> from the front photo or your drawing: a thin wall that follows the outline, on a rim you press on (size = the longest side).</label>
         <label class="check plaque-check"><input type="checkbox" id="plaque"> 🖼️ Make a <strong>glowing photo plaque</strong> from the front photo instead: a thin tile that shows your picture when you hold it up to a light or a window (print it standing up, in white).</label>
         <div class="sliders">
           <label>How picky about the background <output id="tolValue"></output><input type="range" id="tolerance" min="10" max="150" value="55"></label>
@@ -229,7 +231,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-07.9";
+    const PF_VERSION = "2026-12-07.10";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -660,7 +662,22 @@
         el("drawEraser").textContent = erasing ? "✏️ Pencil" : "🧽 Eraser";
       });
       el("drawClear").addEventListener("click", clear);
+      el("drawCookie").addEventListener("click", function () {
+        const img = new Image();
+        img.onload = function () {
+          el("cookie").checked = true;
+          el("plaque").checked = false;
+          if (Number(el("size").value) > 150) el("size").value = "70";
+          photoImages.front = img;
+          wishName = "cookie-cutter";
+          readPhotos();
+          el("wishNote").textContent = "🍪 Your drawing is now a cookie cutter! Print it with the rim flat on the bed.";
+          el("wishNote").classList.add("good");
+        };
+        img.src = pad.toDataURL("image/png");
+      });
       el("drawUse").addEventListener("click", function () {
+        el("cookie").checked = false;
         const img = new Image();
         img.onload = function () {
           el("wish").value = "my drawing";
@@ -735,7 +752,18 @@
       rememberShapes();
       let result;
       try {
-        if (el("plaque").checked) {
+        if (el("cookie").checked) {
+          if (!photos.front) {
+            el("forgeStatus").textContent = "🍪 Add a front photo or a drawing";
+            el("sizeInfo").textContent = "The cookie cutter follows the outline of your front photo, or of a shape you draw (✏️ Or draw your own outline).";
+            model = [];
+            draw();
+            return;
+          }
+          const started = Date.now();
+          result = { tris: forgeCookieCutter(photos.front, { size: Math.max(30, Math.min(150, Number(el("size").value) || 70)) }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("plaque").checked) {
           if (!photoImages.front) {
             el("forgeStatus").textContent = "🖼️ Add a front photo";
             el("sizeInfo").textContent = "The glowing plaque is made from your front photo (step 1). Any photo works, even with a busy background.";
@@ -1394,6 +1422,7 @@
       el(id).addEventListener("input", function () { showSliderValues(); if (photos.front || photos.side) rebuildSoon(); });
     }
     for (const id of ["flip", "puff", "base", "detail", "keychain", "plaque", "magnet"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    el("cookie").addEventListener("change", function () { if (el("cookie").checked) el("plaque").checked = false; rebuildSoon(0); });
     el("colorParts").addEventListener("change", function () {
       // Turning colors on with no colors picked: give each part one, so there's something to see
       if (el("colorParts").checked && !shapes.some(function (s) { return s.color; })) {
