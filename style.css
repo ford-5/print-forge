@@ -397,3 +397,21 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
   .tab { padding: 5px 9px; font-size: 0.8rem; }
   .tab-panels .card { padding: 14px; }
 }
+/* 📱↔️ a phone turned sideways (or any very short window): the model and the tabs side by side, nothing hidden off the bottom */
+@media (max-height: 520px) and (min-width: 521px) {
+  .topbar { padding: 4px 12px; }
+  .logo { width: 26px; height: 26px; }
+  .tagline { display: none; }
+  .hero { margin-top: 4px; }
+  .hero .wish { padding: 3px; }
+  .hero .wish input { padding: 4px 10px; font-size: 1rem; }
+  .hero .wish .btn { padding: 6px 12px; font-size: 0.85rem; }
+  .hero #wishNote { display: none; }
+  .workbench { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); margin-top: 4px; gap: 8px; }
+  .viewer { padding: 6px; }
+  .viewer .turnbar, .viewer .info, .viewer .print-guess { display: none; }
+  .btn.big { padding: 8px 12px; font-size: 0.9rem; }
+  .viewer-buttons .btn { font-size: 0.75rem; padding: 4px; }
+  .tab { padding: 4px 8px; font-size: 0.78rem; }
+  footer { display: none; }
+}

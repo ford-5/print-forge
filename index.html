@@ -118,7 +118,7 @@
       </section>
       <!-- ===== sculpt with a photo ===== -->
       <section class="card tab-panel hidden" data-panel="photo">
-        <h2><span class="step">1</span> Sculpt it from a real photo</h2>
+        <h2><span class="step">📷</span> Sculpt it from a real photo</h2>
         <p class="hint">Use a photo of the real thing on a <strong>plain background</strong> (a wall, a table, a sheet of paper). The outline is found for you (yellow line), the model is carved to match, and the photo's light and dark parts are pressed into the front. Photos stay on your device and are never uploaded.</p>
         <div class="photos">
           <label class="drop">
@@ -212,7 +212,7 @@
       </section>
       <!-- ===== the shapes ===== -->
       <section class="card tab-panel hidden" data-panel="shapes">
-        <h2><span class="step">2</span> Change the shapes</h2>
+        <h2><span class="step">🔧</span> Change the shapes</h2>
         <p class="hint">Every model is made of simple shapes that melt together. <strong>Add</strong> shapes stick on, <strong>Cut</strong> shapes carve a hole (like the inside of a mug). Change any number and it rebuilds. x = left/right, y = front/back (minus is the front), z = up, in millimeters.</p>
         <div id="hollowRow" class="hollow-row hidden">
           <label>🥛 Wall thickness <output id="wallValue"></output>
@@ -284,7 +284,7 @@
       </div>
       <!-- ===== help ===== -->
       <section class="card tips tab-panel hidden" data-panel="print">
-        <h2><span class="step">3</span> Print it: your checklist</h2>
+        <h2><span class="step">🖨️</span> Print it: your checklist</h2>
         <p class="hint">Tick each step as you go (it remembers, so you can come back).</p>
         <div id="printChecklist" class="checklist"></div>
         <button class="btn ghost small" id="checklistReset">↺ Start a new print</button>
@@ -308,7 +308,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-10.2";
+    const PF_VERSION = "2026-12-10.3";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -903,7 +903,7 @@
         } else if (el("plaque").checked) {
           if (!photoImages.front) {
             el("forgeStatus").textContent = "🖼️ Add a front photo";
-            el("sizeInfo").textContent = "The glowing plaque is made from your front photo (step 1). Any photo works, even with a busy background.";
+            el("sizeInfo").textContent = "The glowing plaque is made from your front photo (📷 Photo & makers tab). Any photo works, even with a busy background.";
             model = [];
             draw();
             return;
@@ -1174,7 +1174,7 @@
       shapes = recipe.shapes;
       wishName = hero.name;
       el("wish").value = hero.name + " the " + [hero.species, hero.className].filter(Boolean).join(" ");
-      el("wishNote").textContent = "Built " + hero.name + " from " + shapes.length + " shapes: " + [hero.species, hero.className].filter(Boolean).join(" ") + " looks and gear. Change anything below.";
+      el("wishNote").textContent = "Built " + hero.name + " from " + shapes.length + " shapes: " + [hero.species, hero.className].filter(Boolean).join(" ") + " looks and gear. Change anything in the 🔧 Shapes tab.";
       el("wishNote").classList.add("good");
       el("base").checked = true;
       el("plaque").checked = false;
@@ -1319,10 +1319,10 @@
       "🧭 Check it sits flat on the plate. Flat things (swords, keys, coins) are already lying down.",
       "🌳 Turn on supports (\"tree\" or \"organic\") if anything hangs in the air: wings, arms, chins.",
       "📏 Pick the layer height: 0.2 mm is normal; 0.08 to 0.12 mm for small, detailed things.",
-      "🧵 Check there's enough plastic on the spool (see the plastic guess above).",
+      "🧵 Check there's enough plastic on the spool (see the plastic guess under the model).",
       "🧽 Clean the build plate (no dust or fingerprints), so the print sticks.",
       "▶️ Slice it, send it to the printer, and watch the first layer go down.",
-      "⏳ Wait for it to finish (see the time guess above). Let it cool before you take it off.",
+      "⏳ Wait for it to finish (see the time guess under the model). Let it cool before you take it off.",
       "✂️ Snap off the supports gently, then show it off!"
     ];
     function renderChecklist() {
@@ -1542,10 +1542,11 @@
       el("shapeBox").open = true;
       const best = loadChallengeStars()[pick.thing];
       el("challengeTask").textContent = "🏁 Build a " + pick.thing + " in " + pick.max + " shapes or less!" + (best ? "  (your best: " + "⭐".repeat(best) + ")" : "");
-      el("challengeResult").textContent = "Use the + buttons in step 2 to add shapes, then change their numbers. Press ✅ when it looks like a " + pick.thing + ".";
+      el("challengeResult").textContent = "Use the + buttons in the 🔧 Shapes tab to add shapes, then change their numbers. Press ✅ when it looks like a " + pick.thing + ".";
       el("challengeResult").classList.remove("good");
       el("challengeDone").disabled = false;
       el("challengeBar").classList.remove("hidden");
+      showTab("shapes");   // the + buttons are there
       drawShapeList();
       rebuildSoon(0);
       clearInterval(challengeTimer);
@@ -1564,12 +1565,12 @@
     function finishChallenge() {
       if (!challenge || challenge.done) return;
       if (shapes.length < 2) {
-        el("challengeResult").textContent = "🧱 Only the base plate so far: add some shapes with the + buttons in step 2 first!";
+        el("challengeResult").textContent = "🧱 Only the base plate so far: add some shapes with the + buttons in the 🔧 Shapes tab first!";
         el("challengeResult").classList.remove("good");
         return;
       }
       if (shapes.length > challenge.max) {
-        el("challengeResult").textContent = "🧱 That's " + shapes.length + " shapes: take away " + (shapes.length - challenge.max) + " (🗑 in step 2) to finish!";
+        el("challengeResult").textContent = "🧱 That's " + shapes.length + " shapes: take away " + (shapes.length - challenge.max) + " (🗑 in the 🔧 Shapes tab) to finish!";
         el("challengeResult").classList.remove("good");
         return;
       }
