@@ -46,7 +46,7 @@
 35. 🔨 **Monster minis**: any of the 288 monsters as a simple mini.
 36. ✅ BUILT · ⚡ **Dice tower** for game night.
 37. ✅ BUILT (fireball, fog cloud, wall of fire) · 🔨 **Spell effect markers**: a fireball circle, a fog cloud, a wall of fire.
-38. ⚡ **Initiative trackers**: numbered clips for the GM's screen.
+38. ⚡ **Initiative trackers**: numbered clips for the GM's screen. ✅ BUILT
 
 ## 5. Looks and colors
 39. ✅ BUILT · ⚡ **Color by part** in the preview (red dragon, gold crown).

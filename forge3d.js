@@ -1711,6 +1711,52 @@ function forgeGameCoin(words, options) {
   return forgeDropSpecks(forgeSurfaceNets(values, n, n, nz, origin, cell));
 }
 
+// 🎯 INITIATIVE CLIP: a numbered tab that slides over the top edge of a GM screen.
+// It prints lying on its side (the U-shaped profile is drawn in x/y and stretched up along z),
+// so the hook and the raised numbers need no supports. The number is on both sides:
+// the players read the front, the GM reads the back (mirrored, so it reads the right way round).
+function forgeInitClip(words, options) {
+  const W = Math.max(16, Math.min(40, Number(options && options.size) || 22));   // how wide the clip is (print height)
+  const gap = Math.max(1, Math.min(8, Number(options && options.gap) || 2.5));   // the screen's thickness + a little room
+  const t = 2, raise = 0.8, L = 10, H = Math.round(W * 0.9);
+  const top = L + t + H;
+  const text = String(words || "1").trim().slice(0, 4) || "1";
+  const grid = forgeTextGrid(text);
+  const b = grid.box;
+  const tw = b.x1 - b.x0 + 1, th = b.y1 - b.y0 + 1;
+  const mm = Math.min((W - 3) * 0.92 / tw, (H - 3) * 0.85 / th);
+  const midU = (b.x0 + b.x1 + 1) / 2, midV = (b.y0 + b.y1 + 1) / 2;
+  const cy = L + t + H / 2;
+  const letters = function (across, y) {
+    const u = midU + across / mm, v = midV - (y - cy) / mm;
+    const outU = Math.max(0, -u, u - (grid.w - 1)), outV = Math.max(0, -v, v - (grid.h - 1));
+    return (forgeSample(grid.edgeDist, grid.w, grid.h, u, v) + Math.sqrt(outU * outU + outV * outV)) * mm;
+  };
+  const box2 = function (x, y, x0, x1, y0, y1) { return Math.max(x0 - x, x - x1, y0 - y, y - y1); };
+  const field = function (x, y, z) {
+    const slab = Math.max(-z, z - W);
+    const front = box2(x, y, 0, t, 0, top);                          // the tall front plate
+    const back = box2(x, y, t + gap, 2 * t + gap, 0, L + t);         // the leg behind the screen
+    const bridge = box2(x, y, 0, 2 * t + gap, L, L + t);             // the top of the U
+    const frontText = Math.max(letters(z - W / 2, y), -raise - x, x);
+    const backText = Math.max(letters(W / 2 - z, y), t - x, x - t - raise, L + t - y);
+    return Math.max(slab, Math.min(front, back, bridge, frontText, backText));
+  };
+  const cell = 0.3;   // sharp enough for the numbers, without a huge file
+  const origin = [-raise - 1, -1, -cell * 2];
+  const nx = Math.ceil((2 * t + gap + raise + 2) / cell) + 1, ny = Math.ceil((top + 2) / cell) + 1, nz = Math.ceil((W + cell * 4) / cell) + 1;
+  const values = new Float32Array(nx * ny * nz);
+  for (let k = 0; k < nz; k++) {
+    const z = origin[2] + k * cell;
+    for (let j = 0; j < ny; j++) {
+      const y = origin[1] + j * cell;
+      let row = (k * ny + j) * nx;
+      for (let i = 0; i < nx; i++) values[row++] = field(origin[0] + i * cell, y, z);
+    }
+  }
+  return forgeDropSpecks(forgeSurfaceNets(values, nx, ny, nz, origin, cell));
+}
+
 function forgePlaque(img, options) {
   const size = Math.max(30, Math.min(250, Number(options.size) || 100));
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;

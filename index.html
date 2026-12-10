@@ -169,6 +169,19 @@
             <label class="check"><input type="checkbox" id="mint"> Coin maker on</label>
           </div>
         </details>
+        <details id="clipBox" class="draw-box">
+          <summary>🎯 Or make initiative clips</summary>
+          <p class="hint">Numbered clips that slide over the top of a GM screen, to show whose turn comes next. The number is on both sides (players see the front, the GM sees the back). Print one for each number, or a word like BOSS.</p>
+          <div class="addbar">
+            <input type="text" id="clipText" maxlength="4" value="1" aria-label="What the clip says" class="shape-search" style="max-width: 110px; margin: 0;">
+            <label class="hint">Screen thickness <input type="number" id="clipGap" min="1" max="8" step="0.5" value="2.5" style="width: 64px;"> mm</label>
+            <label class="hint">Wide <input type="number" id="clipSize" min="16" max="40" value="22" style="width: 64px;"> mm</label>
+            <button class="btn small" id="clipBtn">🎯 Make the clip</button>
+            <button class="btn ghost small" id="clipNextBtn" title="Make the next number">➕ Next number</button>
+            <label class="check"><input type="checkbox" id="clipOn"> Clip maker on</label>
+          </div>
+          <p class="hint">Tip: measure your screen with a ruler. Cardboard screens are about 2–3 mm; add half a millimetre so it slides on easily. It prints lying on its side, with no supports.</p>
+        </details>
         <details id="drawBox" class="draw-box">
           <summary>✏️ Or draw your own outline</summary>
           <p class="hint">Draw a shape with your finger or mouse and color it in. It gets puffed up into a solid 3D model (great for cookie shapes, signs, animals, your own monster).</p>
@@ -253,7 +266,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-09.4";
+    const PF_VERSION = "2026-12-09.5";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -818,7 +831,11 @@
       rememberShapes();
       let result;
       try {
-        if (el("mint").checked) {
+        if (el("clipOn").checked) {
+          const started = Date.now();
+          result = { tris: forgeInitClip(el("clipText").value, { gap: Number(el("clipGap").value) || 2.5, size: Number(el("clipSize").value) || 22 }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("mint").checked) {
           const started = Date.now();
           result = { tris: forgeGameCoin(el("mintText").value, { size: Number(el("mintSize").value) || 30 }), seconds: 0 };
           result.seconds = (Date.now() - started) / 1000;
@@ -1548,6 +1565,7 @@
     // 🪙 the coin maker: its own size (the main Size box is for models)
     el("mintBtn").addEventListener("click", function () {
       el("mint").checked = true;
+      el("clipOn").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
       wishName = "coin-" + (el("mintText").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
@@ -1556,6 +1574,25 @@
       rebuildSoon(0);
     });
     for (const id of ["mint", "mintText", "mintSize"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    // 🎯 the initiative clip maker
+    function makeClip() {
+      el("clipOn").checked = true;
+      el("mint").checked = false;
+      el("cookie").checked = false;
+      el("plaque").checked = false;
+      const words = el("clipText").value.trim() || "1";
+      wishName = "initiative-clip-" + (words.toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
+      el("wishNote").textContent = "🎯 Made an initiative clip that says \"" + words + "\". Untick \"Clip maker on\" to go back to models.";
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    }
+    el("clipBtn").addEventListener("click", makeClip);
+    el("clipNextBtn").addEventListener("click", function () {
+      const n = parseInt(el("clipText").value, 10);
+      el("clipText").value = String(Number.isFinite(n) ? Math.min(n + 1, 99) : 1);
+      makeClip();
+    });
+    for (const id of ["clipOn", "clipText", "clipGap", "clipSize"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     el("cookie").addEventListener("change", function () { if (el("cookie").checked) el("plaque").checked = false; rebuildSoon(0); });
     el("colorParts").addEventListener("change", function () {
       // Turning colors on with no colors picked: give each part one, so there's something to see
