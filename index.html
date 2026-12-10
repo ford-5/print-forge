@@ -243,6 +243,10 @@
         </div>
         <p id="photoNote" class="note"></p>
         <label class="check plaque-check"><input type="checkbox" id="cookie"> 🍪 Make a <strong>cookie cutter</strong> from the front photo or your drawing: a thin wall that follows the outline, on a rim you press on (size = the longest side).</label>
+        <div class="addbar cookie-stamp-row">
+          <label class="check"><input type="checkbox" id="cookieStamp"> ➕ Also a <strong>dough stamp</strong> that presses</label>
+          <input type="text" id="cookieWord" maxlength="10" placeholder="a word (or leave empty for the picture)" aria-label="Word for the dough stamp" class="shape-search" style="max-width: 260px; margin: 0;">
+        </div>
         <label class="check plaque-check"><input type="checkbox" id="plaque"> 🖼️ Make a <strong>glowing photo plaque</strong> from the front photo instead: a thin tile that shows your picture when you hold it up to a light or a window (print it standing up, in white).</label>
         <div class="sliders">
           <label>How picky about the background <output id="tolValue"></output><input type="range" id="tolerance" min="10" max="150" value="55"></label>
@@ -351,7 +355,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-10.7";
+    const PF_VERSION = "2026-12-10.8";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -970,7 +974,8 @@
             return;
           }
           const started = Date.now();
-          result = { tris: forgeCookieCutter(photos.front, { size: Math.max(30, Math.min(150, Number(el("size").value) || 70)) }), seconds: 0 };
+          result = { tris: forgeCookieCutter(photos.front, { size: Math.max(30, Math.min(150, Number(el("size").value) || 70)),
+            stamp: el("cookieStamp").checked, word: el("cookieWord").value }), seconds: 0 };
           result.seconds = (Date.now() - started) / 1000;
         } else if (el("plaque").checked) {
           if (!photoImages.front) {
@@ -1814,6 +1819,7 @@
       makeClip();
     });
     for (const id of ["clipOn", "clipText", "clipGap", "clipSize"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    for (const id of ["cookieStamp", "cookieWord"]) el(id).addEventListener("change", function () { if (el("cookieStamp").checked) el("cookie").checked = true; rebuildSoon(0); });
     el("cookie").addEventListener("change", function () { if (el("cookie").checked) el("plaque").checked = false; rebuildSoon(0); });
     el("colorParts").addEventListener("change", function () {
       // Turning colors on with no colors picked: give each part one, so there's something to see

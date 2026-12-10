@@ -1661,14 +1661,58 @@ function forgeCookieCutter(photo, options) {
     const outU = Math.max(0, -u, u - (photo.w - 1)), outV = Math.max(0, -v, v - (photo.h - 1));
     return forgeSample(photo.edgeDist, photo.w, photo.h, u, v) * mm + Math.sqrt(outU * outU + outV * outV) * mm;
   };
-  const field = function (x, y, z) {
+  const cutter = function (x, y, z) {
     const e = edge(x, y);
     const blade = Math.max(Math.abs(e) - wall, z - tall, -z);
     const rim = Math.max(Math.abs(e - (rimW / 2 - wall)) - rimW / 2, z - rimT, -z);   // reaches outward from the wall
     return Math.min(blade, rim);
   };
-  const W = bw * mm + 2 * (rimW + 3), H = bh * mm + 2 * (rimW + 3);
-  const cell = Math.max(0.35, Math.max(W, H) / 180);   // fine enough for a 1.2 mm wall, without a huge file
+  const W0 = bw * mm + 2 * (rimW + 3), H = bh * mm + 2 * (rimW + 3);
+  // 🍪➕ THE DOUGH STAMP (optional): the same outline a little smaller, printed flat next to the cutter, with a word
+  // or the photo's dark parts raised on top, MIRRORED so they press into the cookie the right way round.
+  const withStamp = Boolean(options && options.stamp);
+  const shift = withStamp ? W0 - 2 * rimW : 0;            // the stamp sits to the right of the cutter
+  let stamp = null;
+  if (withStamp) {
+    const plateT = 4, raise = 1.4, gap = 1.4;
+    const word = String(options.word || "").trim().slice(0, 10);
+    let height;
+    if (word) {
+      const grid = forgeTextGrid(word), tb = grid.box;
+      const tw = tb.x1 - tb.x0 + 1, th = tb.y1 - tb.y0 + 1;
+      const tmm = Math.min(bw * mm * 0.7 / tw, bh * mm * 0.45 / th);
+      const tu = (tb.x0 + tb.x1 + 1) / 2, tv = (tb.y0 + tb.y1 + 1) / 2;
+      height = function (x, y) {
+        const u = tu - x / tmm, v = tv - y / tmm;   // minus x: mirrored
+        if (u < 0 || v < 0 || u > grid.w - 1 || v > grid.h - 1) return 0;
+        return forgeSample(grid.edgeDist, grid.w, grid.h, u, v) < 0 ? raise : 0;
+      };
+    } else {
+      const ctx = photo.canvas.getContext("2d", { willReadFrequently: true });
+      const px = ctx.getImageData(0, 0, photo.w, photo.h).data;
+      let lo = 255, hi = 0;
+      for (let i = 0; i < photo.w * photo.h; i++) if (photo.mask[i]) { const g = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11; lo = Math.min(lo, g); hi = Math.max(hi, g); }
+      height = function (x, y) {
+        const u = Math.round(midU - x / mm), v = Math.round(midV - y / mm);   // minus x: mirrored
+        if (u < 0 || v < 0 || u >= photo.w || v >= photo.h) return 0;
+        const i = v * photo.w + u;
+        const g = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
+        return (1 - (g - lo) / Math.max(hi - lo, 1)) > 0.5 ? raise : 0;      // the dark half of the picture stands up
+      };
+    }
+    stamp = function (x, y, z) {
+      const e = edge(-x, y) + gap + 1.0;                                  // the outline flipped too, and a bit smaller
+      const plate = Math.max(e, -z, z - plateT);
+      const top = Math.max(e + 1.2, plateT - 0.5 - z, z - plateT - height(x, y));   // raised parts stay 1.2 mm inside the edge
+      return Math.min(plate, top);
+    };
+  }
+  const field = function (x, y, z) {
+    const a = cutter(x + shift / 2, y, z);
+    return stamp ? Math.min(a, stamp(x - shift / 2, y, z)) : a;
+  };
+  const W = W0 + shift;
+  const cell = Math.max(0.35, Math.max(W0, H) / 180);   // fine enough for a 1.2 mm wall (the cutter's size decides, not the stamp's)
   const origin = [-W / 2, -H / 2, -cell * 2];
   const nx = Math.ceil(W / cell) + 1, ny = Math.ceil(H / cell) + 1, nz = Math.ceil((tall + cell * 4) / cell) + 1;
   const values = new Float32Array(nx * ny * nz);

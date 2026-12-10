@@ -90,7 +90,7 @@ Claude's top picks to build first: **#3 My creations shelf**, **#11 Keychain but
 66. ✅ BUILT · ⚡ **Hireling standee**: a flat stand-up figure with a name plate, for a hero your party hired in Dragon Table (made from the drawing pad).
 67. ✅ BUILT · 🔨 **Coin minting**: print your own game coins with a face and a number (1, 5, 10 gold) to pay hirelings at the table.
 68. ✅ BUILT · ⚡ **Price tag stand**: a tiny sign holder for "For hire: 10 gp a day" cards at game night.
-69. 🔨 **Cookie cutter + stamp**: a cutter that also presses a face or letters into the dough.
+69. 🔨 **Cookie cutter + stamp**: a cutter that also presses a face or letters into the dough. ✅ BUILT (➕ Also a dough stamp: a word, or the photo's dark parts, mirrored)
 70. ✅ BUILT · ⚡ **Draw-a-keychain**: draw any shape on the pad and get it as a flat keychain with a hole.
 71. 🔨 **Photo to cutter**: pick a photo of your pet and get its outline as a cookie cutter (already works; add a guided button and tips).
 72. 🔨 **Drawing layers**: draw in two colors to get a raised part on top of a base (two heights from one drawing).
