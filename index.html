@@ -159,6 +159,7 @@
             <button class="btn ghost small" id="drawClear">🗑 Clear</button>
             <button class="btn small" id="drawUse">🎈 Puff it up!</button>
             <button class="btn ghost small" id="drawCookie">🍪 Cookie cutter</button>
+            <button class="btn ghost small" id="drawKeychain">🔑 Keychain</button>
           </div>
         </details>
         <div class="addbar">
@@ -231,7 +232,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-07.10";
+    const PF_VERSION = "2026-12-09.1";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -662,6 +663,27 @@
         el("drawEraser").textContent = erasing ? "✏️ Pencil" : "🧽 Eraser";
       });
       el("drawClear").addEventListener("click", clear);
+      // 🔑 Draw-a-keychain: the drawing, puffed thin, with a loop on top (about 4 cm)
+      el("drawKeychain").addEventListener("click", function () {
+        const img = new Image();
+        img.onload = function () {
+          el("wish").value = "my keychain";
+          makeWish("my keychain");
+          el("cookie").checked = false;
+          el("plaque").checked = false;
+          el("puff").checked = true;
+          el("puffDepth").value = "7";
+          el("keychain").checked = true;
+          el("size").value = "40";
+          showSliderValues();
+          photoImages.front = img;
+          wishName = "my-keychain";
+          readPhotos();
+          el("wishNote").textContent = "🔑 Your drawing is now a keychain! Make the loop thicker with \"Puffed thickness\" if you like.";
+          el("wishNote").classList.add("good");
+        };
+        img.src = pad.toDataURL("image/png");
+      });
       el("drawCookie").addEventListener("click", function () {
         const img = new Image();
         img.onload = function () {

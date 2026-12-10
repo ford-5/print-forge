@@ -91,7 +91,7 @@ Claude's top picks to build first: **#3 My creations shelf**, **#11 Keychain but
 67. 🔨 **Coin minting**: print your own game coins with a face and a number (1, 5, 10 gold) to pay hirelings at the table.
 68. ⚡ **Price tag stand**: a tiny sign holder for "For hire: 10 gp a day" cards at game night.
 69. 🔨 **Cookie cutter + stamp**: a cutter that also presses a face or letters into the dough.
-70. ⚡ **Draw-a-keychain**: draw any shape on the pad and get it as a flat keychain with a hole.
+70. ✅ BUILT · ⚡ **Draw-a-keychain**: draw any shape on the pad and get it as a flat keychain with a hole.
 71. 🔨 **Photo to cutter**: pick a photo of your pet and get its outline as a cookie cutter (already works; add a guided button and tips).
 72. 🔨 **Drawing layers**: draw in two colors to get a raised part on top of a base (two heights from one drawing).
 73. 🏗️ **Print queue**: a list of the things you want to print next, with total time and plastic.
