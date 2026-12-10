@@ -121,6 +121,7 @@
       <p id="printGuess" class="info print-guess"></p>
       <button class="btn big" id="downloadBtn">⬇ Download STL file</button>
       <button class="btn ghost big" id="shelfSaveBtn" style="margin-top: 8px;">💾 Save to my creations</button>
+      <button class="btn ghost big" id="queueAddBtn" style="margin-top: 8px;">➕ Add to print queue</button>
       <button class="btn ghost big" id="shareBtn" style="margin-top: 8px;">🔗 Copy a share link</button>
       <p id="shelfNote" class="note"></p>
     </aside>
@@ -131,6 +132,15 @@
         <h2><span class="step">📚</span> My creations</h2>
         <p class="hint">Everything you save with 💾 is kept here in this browser. Tap one to open it again. (Photos aren't saved, so add them again if you used one.)</p>
         <div id="shelf" class="shelf"></div>
+      </section>
+
+      <!-- ===== print queue ===== -->
+      <section class="card">
+        <h2><span class="step">🖨️</span> Print queue</h2>
+        <p class="hint">The things you want to print next, in order. Tick one when it's printed. Tap a name to open it again.</p>
+        <p id="queueTotal" class="info"></p>
+        <div id="queue" class="queue"></div>
+        <button class="btn ghost small hidden" id="queueClear">🧹 Clear the printed ones</button>
       </section>
 
       <!-- ===== sculpt with a photo ===== -->
@@ -243,7 +253,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-09.3";
+    const PF_VERSION = "2026-12-09.4";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -892,9 +902,59 @@
       if (!cm3) return "";
       const fill = cm3 < 5 ? 0.6 : cm3 < 30 ? 0.45 : 0.35;
       const grams = Math.max(1, Math.round(cm3 * 1.24 * fill));
-      const time = function (minutes) { return minutes < 60 ? Math.max(5, Math.round(minutes / 5) * 5) + " min" : (minutes / 60).toFixed(minutes < 600 ? 1 : 0).replace(/\.0$/, "") + " h"; };
       const fast = grams / 30 * 60 + 8, slow = grams / 12 * 60 + 12;   // + warming up
-      return "⏱️ About " + grams + " g of plastic · roughly " + time(fast) + " to " + time(slow) + " to print (faster printers are at the low end).";
+      lastGuess = { grams: grams, fast: fast, slow: slow };
+      return "⏱️ About " + grams + " g of plastic · roughly " + printTime(fast) + " to " + printTime(slow) + " to print (faster printers are at the low end).";
+    }
+    function printTime(minutes) { return minutes < 60 ? Math.max(5, Math.round(minutes / 5) * 5) + " min" : (minutes / 60).toFixed(minutes < 600 ? 1 : 0).replace(/\.0$/, "") + " h"; }
+
+    // 🖨️ PRINT QUEUE: a list of things to print next, with the total plastic and time
+    let lastGuess = null;
+    function loadQueue() { try { const list = JSON.parse(localStorage.getItem("printForgeQueue") || "[]"); return Array.isArray(list) ? list : []; } catch (error) { return []; } }
+    function storeQueue(list) { try { localStorage.setItem("printForgeQueue", JSON.stringify(list)); return true; } catch (error) { return false; } }
+    function addToQueue() {
+      if (!model.length || !lastGuess) return;
+      const list = loadQueue();
+      const name = (el("wish").value || wishName || "My model").trim().slice(0, 60);
+      list.push({ id: "q" + Date.now().toString(36), name: name, wish: el("wish").value, shapes: JSON.parse(JSON.stringify(shapes)),
+                  settings: settingsNow(), grams: lastGuess.grams, fast: lastGuess.fast, slow: lastGuess.slow, done: false });
+      const ok = storeQueue(list.slice(-40));
+      el("shelfNote").textContent = ok ? "Added \"" + name + "\" to the print queue." : "⚠️ This browser is full or won't let the page save.";
+      el("shelfNote").classList.toggle("good", ok);
+      renderQueue();
+    }
+    function renderQueue() {
+      const box = el("queue"), list = loadQueue();
+      box.textContent = "";
+      const left = list.filter(function (item) { return !item.done; });
+      let grams = 0, fast = 0, slow = 0;
+      for (const item of left) { grams += item.grams || 0; fast += item.fast || 0; slow += item.slow || 0; }
+      el("queueTotal").textContent = list.length
+        ? (left.length ? "Still to print: " + left.length + " · about " + grams + " g of plastic · roughly " + printTime(fast) + " to " + printTime(slow) + " of printing." : "🎉 Everything in the queue is printed!")
+        : "Nothing here yet. Make something, then tap ➕ Add to print queue.";
+      list.forEach(function (item, index) {
+        const row = document.createElement("div");
+        row.className = "queue-row" + (item.done ? " done" : "");
+        const tick = document.createElement("input");
+        tick.type = "checkbox"; tick.checked = Boolean(item.done); tick.title = "Printed";
+        tick.setAttribute("aria-label", "Printed: " + item.name);
+        tick.addEventListener("change", function () { const all = loadQueue(); if (all[index]) { all[index].done = tick.checked; storeQueue(all); renderQueue(); } });
+        const name = document.createElement("button");
+        name.className = "queue-name"; name.textContent = (index + 1) + ". " + item.name;
+        name.title = "Open it again";
+        name.addEventListener("click", function () { openFromShelf(item); });
+        const info = document.createElement("span");
+        info.className = "queue-info"; info.textContent = item.grams + " g · " + printTime(item.fast) + "–" + printTime(item.slow);
+        const up = document.createElement("button");
+        up.className = "btn ghost small"; up.textContent = "⬆"; up.title = "Print sooner"; up.disabled = index === 0;
+        up.addEventListener("click", function () { const all = loadQueue(); const moved = all.splice(index, 1)[0]; all.splice(index - 1, 0, moved); storeQueue(all); renderQueue(); });
+        const remove = document.createElement("button");
+        remove.className = "btn ghost small"; remove.textContent = "✕"; remove.title = "Take it off the queue";
+        remove.addEventListener("click", function () { const all = loadQueue(); all.splice(index, 1); storeQueue(all); renderQueue(); });
+        row.append(tick, name, info, up, remove);
+        box.appendChild(row);
+      });
+      el("queueClear").classList.toggle("hidden", !list.some(function (item) { return item.done; }));
     }
 
     let lastDrawMs = 0;
@@ -1169,6 +1229,9 @@
       }
     }
     el("shelfSaveBtn").addEventListener("click", saveToShelf);
+    el("queueAddBtn").addEventListener("click", addToQueue);
+    el("queueClear").addEventListener("click", function () { storeQueue(loadQueue().filter(function (item) { return !item.done; })); renderQueue(); });
+    renderQueue();
 
     // ✅ PRINT CHECKLIST: the steps from file to finished print (ticks kept in this browser)
     const PRINT_STEPS = [
