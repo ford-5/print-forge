@@ -33,7 +33,7 @@
 ## 3. Photos and sculpting
 25. ✅ BUILT · ⭐🔨 **Photo → plaque / lithophane**: your photo becomes a thin tile that shows the picture when you hold it up to a light.
 26. 🔨 **Photo → statue mode**: a front photo and a side photo become a small statue.
-27. ⚡ **Remove background helper**: tap the background in the photo to tell it what to cut away.
+27. ⚡ **Remove background helper**: tap the background in the photo to tell it what to cut away. ✅ BUILT (tap the outline picture; holes too; ↺ Forget my taps)
 28. ✅ BUILT · 🔨 **Draw your own outline**: draw a shape with your finger or mouse and puff it up into 3D.
 29. ✅ BUILT (🫧 Smoothness, for all the shapes) · 🔨 **Smooth and sharpen sliders**: make the photo sculpting softer or crisper.
 30. 🏗️ **Sculpt brush**: push and pull the surface like clay with the mouse.

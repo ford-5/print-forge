@@ -1041,9 +1041,19 @@ function forgeReadPhoto(img, tolerance, opts) {
   for (let x = 0; x < w; x++) for (const y of [0, h - 1]) for (let c = 0; c < 3; c++) edge[c].push(px[(y * w + x) * 4 + c]);
   for (let y = 0; y < h; y++) for (const x of [0, w - 1]) for (let c = 0; c < 3; c++) edge[c].push(px[(y * w + x) * 4 + c]);
   const bg = edge.map(function (list) { list.sort(function (a, b) { return a - b; }); return list[list.length >> 1]; });
+  // 👆 Spots the person tapped as "background" (u, v from 0 to 1): their colors count as background too,
+  // and the flood also starts there (so a hole inside the object, like between legs, can be cut out).
+  const tapIndex = (Array.isArray(opts.taps) ? opts.taps : []).slice(0, 20).map(function (t) {
+    const x = Math.min(w - 1, Math.max(0, Math.floor(Number(t.u) * w))), y = Math.min(h - 1, Math.max(0, Math.floor(Number(t.v) * h)));
+    return y * w + x;
+  });
+  const bgColors = [bg].concat(tapIndex.map(function (i) { return [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]]; }));
   const farFromBg = function (i) {
-    const dr = px[i * 4] - bg[0], dg = px[i * 4 + 1] - bg[1], db = px[i * 4 + 2] - bg[2];
-    return Math.sqrt(dr * dr + dg * dg + db * db) > tolerance || px[i * 4 + 3] < 30 && false;
+    for (const c of bgColors) {
+      const dr = px[i * 4] - c[0], dg = px[i * 4 + 1] - c[1], db = px[i * 4 + 2] - c[2];
+      if (Math.sqrt(dr * dr + dg * dg + db * db) <= tolerance) return false;
+    }
+    return true;
   };
 
   // Flood in from the edges through background-colored pixels. Whatever the
@@ -1054,6 +1064,7 @@ function forgeReadPhoto(img, tolerance, opts) {
   const seed = function (i) { if (!isBg[i] && !farFromBg(i)) { isBg[i] = 1; queue[tail++] = i; } };
   for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
   for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  for (const i of tapIndex) seed(i);
   while (head < tail) {
     const i = queue[head++], x = i % w, y = (i - x) / w;
     if (x > 0) seed(i - 1);

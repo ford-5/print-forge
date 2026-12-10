@@ -130,6 +130,7 @@
       <section class="card tab-panel hidden" data-panel="photo">
         <h2><span class="step">📷</span> Sculpt it from a real photo</h2>
         <p class="hint">Use a photo of the real thing on a <strong>plain background</strong> (a wall, a table, a sheet of paper). The outline is found for you (yellow line), the model is carved to match, and the photo's light and dark parts are pressed into the front. Photos stay on your device and are never uploaded.</p>
+        <p class="hint tap-hint">👆 Outline wrong? <strong>Tap the background</strong> on the picture (and any holes, like between the legs) to cut it away. <button class="btn ghost small hidden" id="tapsClear" type="button">↺ Forget my taps</button></p>
         <div class="photos">
           <label class="drop">
             <span>📷</span><strong>Front photo</strong><span>tap to choose</span>
@@ -350,7 +351,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-10.6";
+    const PF_VERSION = "2026-12-10.7";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -720,8 +721,29 @@
     // =====================================================================
     // 3. PHOTOS
     // =====================================================================
+    // 👆 Taps on the outline picture = "this is background". Kept per photo, forgotten when a new photo is chosen.
+    const photoTaps = { front: [], side: [] };
+    for (const which of ["front", "side"]) {
+      el(which + "Mask").addEventListener("click", function (event) {
+        event.preventDefault();   // the picture sits inside the "choose a photo" box: don't open the file picker
+        event.stopPropagation();
+        const box = el(which + "Mask").getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        photoTaps[which].push({ u: (event.clientX - box.left) / box.width, v: (event.clientY - box.top) / box.height });
+        photoTaps[which] = photoTaps[which].slice(-20);
+        el("tapsClear").classList.remove("hidden");
+        readPhotos();
+        el("photoNote").textContent = "👆 Got it: that color is background now (" + photoTaps[which].length + " tap" + (photoTaps[which].length > 1 ? "s" : "") + "). Tap more spots if needed.";
+      });
+    }
+    el("tapsClear").addEventListener("click", function () {
+      photoTaps.front = []; photoTaps.side = [];
+      el("tapsClear").classList.add("hidden");
+      readPhotos();
+    });
     function loadPhoto(which, file) {
       if (!file) return;
+      photoTaps[which] = [];
       const img = new Image();
       img.onload = function () {
         photoImages[which] = img;
@@ -743,7 +765,7 @@
           el(which + "Clear").classList.add("hidden");
           continue;
         }
-        const photo = forgeReadPhoto(img, Number(el("tolerance").value));
+        const photo = forgeReadPhoto(img, Number(el("tolerance").value), { taps: photoTaps[which] });
         photos[which] = photo.found ? photo : null;
         if (which === "front" && el("plaque").checked) photo.found = true;   // a plaque uses the whole picture
         forgeDrawMask(canvas, photo);

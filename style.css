@@ -423,3 +423,7 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
 .compare canvas { width: 100%; height: auto; aspect-ratio: 1; background: var(--blueprint); border-radius: 14px; }
 .compare figcaption { margin-top: 6px; font-weight: 700; }
 @media (max-width: 600px) { .compare figure { flex-basis: 40%; } .compare figcaption { font-size: 0.8rem; } }
+
+/* 👆 tap the background on the outline picture */
+.drop canvas { cursor: crosshair; }
+.tap-hint { margin: 6px 0; }
