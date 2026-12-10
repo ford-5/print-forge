@@ -1711,6 +1711,49 @@ function forgeGameCoin(words, options) {
   return forgeDropSpecks(forgeSurfaceNets(values, n, n, nz, origin, cell));
 }
 
+// 🔖 STAMP MAKER: a word becomes a rubber-stamp shape. The letters are MIRRORED so they print the
+// right way round on paper. It prints standing on its knob: knob → a 45° flare (no supports) → plate → raised letters on top.
+function forgeStamp(words, options) {
+  const text = String(words || "HI").trim().slice(0, 10) || "HI";
+  const want = Math.max(25, Math.min(80, Number(options && options.size) || 45));   // plate width
+  const grid = forgeTextGrid(text);
+  const b = grid.box;
+  const tw = b.x1 - b.x0 + 1, th = b.y1 - b.y0 + 1;
+  const mm = (want - 6) / tw;
+  const halfW = want / 2, halfH = Math.max(th * mm / 2 + 3, 10);
+  const knobR = Math.max(6, Math.min(halfW, halfH) - 3), knobH = 10;
+  const flareTop = knobH + Math.max(halfW, halfH) - knobR;   // grows 1 mm out for each 1 mm up (45°)
+  const plateTop = flareTop + 3, raise = 1.6;
+  const midU = (b.x0 + b.x1 + 1) / 2, midV = (b.y0 + b.y1 + 1) / 2;
+  const letters = function (x, y) {
+    const u = midU - x / mm, v = midV - y / mm;   // minus x: mirrored
+    const outU = Math.max(0, -u, u - (grid.w - 1)), outV = Math.max(0, -v, v - (grid.h - 1));
+    return (forgeSample(grid.edgeDist, grid.w, grid.h, u, v) + Math.sqrt(outU * outU + outV * outV)) * mm;
+  };
+  const rect = function (x, y) { return Math.max(Math.abs(x) - halfW, Math.abs(y) - halfH); };
+  const field = function (x, y, z) {
+    const rr = Math.sqrt(x * x + y * y);
+    const knob = Math.max(rr - knobR, -z, z - knobH - 0.5);
+    const flare = Math.max((rr - knobR - (z - knobH)) * 0.7071, rect(x, y), knobH - z, z - plateTop);   // the cone, cut to the plate's outline
+    const plate = Math.max(rect(x, y), flareTop - z, z - plateTop);
+    const raised = Math.max(letters(x, y), rect(x, y) + 1, plateTop - 0.5 - z, z - plateTop - raise);
+    return Math.min(knob, flare, plate, raised);
+  };
+  const cell = Math.max(0.35, want / 130);   // sharp enough for the letters, without a huge file
+  const origin = [-halfW - 1, -halfH - 1, -cell * 2];
+  const nx = Math.ceil((halfW * 2 + 2) / cell) + 1, ny = Math.ceil((halfH * 2 + 2) / cell) + 1, nz = Math.ceil((plateTop + raise + cell * 4) / cell) + 1;
+  const values = new Float32Array(nx * ny * nz);
+  for (let k = 0; k < nz; k++) {
+    const z = origin[2] + k * cell;
+    for (let j = 0; j < ny; j++) {
+      const y = origin[1] + j * cell;
+      let row = (k * ny + j) * nx;
+      for (let i = 0; i < nx; i++) values[row++] = field(origin[0] + i * cell, y, z);
+    }
+  }
+  return forgeDropSpecks(forgeSurfaceNets(values, nx, ny, nz, origin, cell));
+}
+
 // 🎯 INITIATIVE CLIP: a numbered tab that slides over the top edge of a GM screen.
 // It prints lying on its side (the U-shaped profile is drawn in x/y and stretched up along z),
 // so the hook and the raised numbers need no supports. The number is on both sides:

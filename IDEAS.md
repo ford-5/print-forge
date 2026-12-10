@@ -75,7 +75,7 @@ Claude's top picks to build first: **#3 My creations shelf**, **#11 Keychain but
 53. ✅ BUILT (cake, mushroom house, saucer, treehouse, robot dog, lighthouse, lantern, snail, cloud) · ⚡ **More recipes**: unicorn horn headband, mushroom house, treehouse, dino skeleton, spaceship, robot dog, birthday cake.
 54. ✅ BUILT · 🔨 **Stack mode**: put one model on top of another (a cat on a pumpkin, a dragon on a tower).
 55. ✅ BUILT · ⚡ **Hollow toggle for mugs and pots**: choose how thick the walls are.
-56. 🔨 **Stamp maker**: a photo or a word turned into a rubber-stamp shape (letters flipped so they print the right way).
+56. 🔨 **Stamp maker**: a photo or a word turned into a rubber-stamp shape (letters flipped so they print the right way). ✅ BUILT (words; photo stamps still to do)
 57. 🔨 **Puzzle maker**: cut a photo plaque into jigsaw pieces.
 58. ✅ BUILT · ⚡ **Model of the day**: a different ready-made wish on the start screen every day.
 59. ✅ BUILT · 🔨 **Stand designer**: pick a base shape (round, square, hex, a rock, a little hill).

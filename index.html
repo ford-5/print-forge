@@ -182,6 +182,17 @@
           </div>
           <p class="hint">Tip: measure your screen with a ruler. Cardboard screens are about 2–3 mm; add half a millimetre so it slides on easily. It prints lying on its side, with no supports.</p>
         </details>
+        <details id="stampBox" class="draw-box">
+          <summary>🔖 Or make a stamp</summary>
+          <p class="hint">A word or a name becomes a stamp. The letters are flipped on purpose, so they come out the right way round when you press it on paper. Use a stamp pad, or press it into clay or cookie dough!</p>
+          <div class="addbar">
+            <input type="text" id="stampText" maxlength="10" value="HELLO" aria-label="What the stamp says" class="shape-search" style="max-width: 160px; margin: 0;">
+            <label class="hint">Wide <input type="number" id="stampSize" min="25" max="80" value="45" style="width: 64px;"> mm</label>
+            <button class="btn small" id="stampBtn">🔖 Make the stamp</button>
+            <label class="check"><input type="checkbox" id="stampOn"> Stamp maker on</label>
+          </div>
+          <p class="hint">It prints standing on its handle with the letters on top, so it needs no supports.</p>
+        </details>
         <details id="drawBox" class="draw-box">
           <summary>✏️ Or draw your own outline</summary>
           <p class="hint">Draw a shape with your finger or mouse and color it in. It gets puffed up into a solid 3D model (great for cookie shapes, signs, animals, your own monster).</p>
@@ -266,7 +277,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-09.5";
+    const PF_VERSION = "2026-12-09.6";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -831,7 +842,11 @@
       rememberShapes();
       let result;
       try {
-        if (el("clipOn").checked) {
+        if (el("stampOn").checked) {
+          const started = Date.now();
+          result = { tris: forgeStamp(el("stampText").value, { size: Number(el("stampSize").value) || 45 }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("clipOn").checked) {
           const started = Date.now();
           result = { tris: forgeInitClip(el("clipText").value, { gap: Number(el("clipGap").value) || 2.5, size: Number(el("clipSize").value) || 22 }), seconds: 0 };
           result.seconds = (Date.now() - started) / 1000;
@@ -1566,6 +1581,7 @@
     el("mintBtn").addEventListener("click", function () {
       el("mint").checked = true;
       el("clipOn").checked = false;
+      el("stampOn").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
       wishName = "coin-" + (el("mintText").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
@@ -1577,6 +1593,7 @@
     // 🎯 the initiative clip maker
     function makeClip() {
       el("clipOn").checked = true;
+      el("stampOn").checked = false;
       el("mint").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
@@ -1587,6 +1604,17 @@
       rebuildSoon(0);
     }
     el("clipBtn").addEventListener("click", makeClip);
+    // 🔖 the stamp maker
+    el("stampBtn").addEventListener("click", function () {
+      el("stampOn").checked = true;
+      for (const id of ["clipOn", "mint", "cookie", "plaque"]) el(id).checked = false;
+      const words = el("stampText").value.trim() || "HI";
+      wishName = "stamp-" + (words.toLowerCase().replace(/[^a-z0-9]+/g, "") || "hi");
+      el("wishNote").textContent = "🔖 Made a stamp that says \"" + words + "\" (flipped, so it prints the right way). Untick \"Stamp maker on\" to go back to models.";
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    });
+    for (const id of ["stampOn", "stampText", "stampSize"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     el("clipNextBtn").addEventListener("click", function () {
       const n = parseInt(el("clipText").value, 10);
       el("clipText").value = String(Number.isFinite(n) ? Math.min(n + 1, 99) : 1);
