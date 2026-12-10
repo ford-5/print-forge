@@ -57,6 +57,15 @@
     </div>
   </div>
 
+  <!-- 🔀 BEFORE / AFTER: shapes only, next to the version sculpted with the photo -->
+  <div id="compare" class="compare hidden" role="dialog" aria-label="Before and after">
+    <div class="compare-row">
+      <figure><canvas id="compareBefore" width="600" height="600"></canvas><figcaption>Before: just the shapes</figcaption></figure>
+      <figure><canvas id="compareAfter" width="600" height="600"></canvas><figcaption>After: sculpted with your photo</figcaption></figure>
+    </div>
+    <button class="btn small" id="compareClose">✖ Close (Esc)</button>
+  </div>
+
   <main class="workbench">
     <!-- ===== the 3D window and the download ===== -->
     <aside class="viewer card">
@@ -73,6 +82,7 @@
         </select>
         <button class="btn ghost small" id="spinBtn">⏸ Stop</button>
         <label class="check paint-check"><input type="checkbox" id="colorParts"> 🎨 Colors</label>
+        <button class="btn ghost small hidden" id="compareBtn" title="See the model from shapes only next to the one sculpted with your photo">🔀 Before / after</button>
         <button class="btn ghost small" id="turntableBtn" title="Full screen and slowly spinning: great for screen-recording a video">🎬 Turntable</button>
         <button class="btn ghost small" id="paintGuideBtn" title="A page to print: which color goes on which part">🖨️ Paint guide</button>
         <input id="turn" type="range" min="0" max="360" value="20" aria-label="Turn the model">
@@ -340,7 +350,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-10.5";
+    const PF_VERSION = "2026-12-10.6";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -987,6 +997,7 @@
       el("forgeStatus").textContent = "✓ Ready · drag to turn · tap a part to find it";
       el("printGuess").textContent = printGuess(model);
       updateCoin();
+      showCompareButton();
       // 🧲 Did the magnet pocket fit?
       el("magnetNote").classList.toggle("hidden", !result.magnet);
       el("magnetNote").textContent = result.magnet === "ok"
@@ -1072,6 +1083,44 @@
       drawModel(el("preview"), model, angle, MODEL_COLORS, coinTris);
       lastDrawMs = performance.now() - t;
     }
+
+    // 🔀 BEFORE / AFTER: build the same shapes again WITHOUT the photos, then spin both side by side
+    let compareFrame = 0;
+    function showCompareButton() {
+      const makers = ["tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id) && el(id).checked; });
+      el("compareBtn").classList.toggle("hidden", !(photos.front || photos.side) || makers || !model.length);
+    }
+    function openCompare() {
+      if (!model.length || !(photos.front || photos.side)) return;
+      let before;
+      try {
+        before = forgeBuild(shapes, {
+          keychain: el("keychain").checked, nameText: el("nameText").value, detail: Number(el("detail").value),
+          size: Math.max(5, Math.min(300, Number(el("size").value) || 50)), base: el("base").checked, magnet: el("magnet").checked,
+          baseShape: el("baseShape").value, smooth: Number(el("smooth").value) / 100
+        }).tris;
+      } catch (error) { return; }
+      el("compare").classList.remove("hidden");
+      document.body.classList.add("tt-open");
+      let turn = angle, last = performance.now();
+      const spin = function (now) {
+        turn += (now - last) / 1000 * 0.6;
+        last = now;
+        drawModel(el("compareBefore"), before, turn, MODEL_COLORS, []);
+        drawModel(el("compareAfter"), model, turn, MODEL_COLORS, []);
+        compareFrame = requestAnimationFrame(spin);
+      };
+      cancelAnimationFrame(compareFrame);
+      compareFrame = requestAnimationFrame(spin);
+    }
+    function closeCompare() {
+      cancelAnimationFrame(compareFrame);
+      el("compare").classList.add("hidden");
+      document.body.classList.remove("tt-open");
+    }
+    el("compareBtn").addEventListener("click", openCompare);
+    el("compareClose").addEventListener("click", closeCompare);
+    document.addEventListener("keydown", function (event) { if (event.key === "Escape" && !el("compare").classList.contains("hidden")) closeCompare(); });
 
     // 🎬 TURNTABLE: full screen, the model spins at a steady speed (one turn every few seconds)
     let ttFrame = 0, ttAngle = 0, ttLast = 0;
