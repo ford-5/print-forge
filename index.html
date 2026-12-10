@@ -169,6 +169,23 @@
           </div>
           <p class="hint">Tip: fill the carved numbers with paint or a crayon, then wipe the face clean so they stand out.</p>
         </details>
+        <details id="tileBox" class="draw-box">
+          <summary>🏰 Or make dungeon tiles</summary>
+          <p class="hint">Floor squares on the 1-inch game grid, with stone walls, doors, corners and pillars. Print a few of each and push them together to build a 3D dungeon for your minis.</p>
+          <div class="addbar">
+            <select id="tileKind" aria-label="Which tile">
+              <option value="floor">⬜ Floor</option><option value="wall">🧱 Wall</option><option value="corner">📐 Corner</option>
+              <option value="door">🚪 Door</option><option value="corridor">↕️ Corridor</option><option value="pillar">🏛️ Pillar</option><option value="stairs">🪜 Stairs</option>
+            </select>
+            <select id="tileSquares" aria-label="How many squares across">
+              <option value="1">1 × 1 squares</option><option value="2" selected>2 × 2 squares</option><option value="3">3 × 3 squares</option><option value="4">4 × 4 squares</option>
+            </select>
+            <label class="hint">Walls <input type="number" id="tileHeight" min="12" max="40" value="22" style="width: 60px;"> mm tall</label>
+            <button class="btn small" id="tileBtn">🏰 Make the tile</button>
+            <label class="check"><input type="checkbox" id="tileOn"> Tile maker on</label>
+          </div>
+          <p class="hint">Tip: a 2 × 2 floor tile fits most printers fast. Lower walls (12–15 mm) let you see your minis better.</p>
+        </details>
         <details id="puzzleBox" class="draw-box">
           <summary>🧩 Or make a jigsaw puzzle</summary>
           <p class="hint">A flat puzzle with real interlocking pieces, printed already cut apart. Add a front photo above and its dark parts come out raised (great to paint), or type a word if you have no photo.</p>
@@ -323,7 +340,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-10.4";
+    const PF_VERSION = "2026-12-10.5";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -888,7 +905,11 @@
       rememberShapes();
       let result;
       try {
-        if (el("puzzleOn").checked) {
+        if (el("tileOn").checked) {
+          const started = Date.now();
+          result = { tris: forgeDungeonTile({ kind: el("tileKind").value, squares: Number(el("tileSquares").value), height: Number(el("tileHeight").value) || 22 }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("puzzleOn").checked) {
           const started = Date.now();
           result = { tris: forgePuzzle(photoImages.front || null, { size: Number(el("puzzleSize").value) || 100, pieces: Number(el("puzzlePieces").value), text: el("puzzleText").value }), seconds: 0 };
           result.seconds = (Date.now() - started) / 1000;
@@ -1651,6 +1672,7 @@
       el("stampOn").checked = false;
       el("diceOn").checked = false;
       el("puzzleOn").checked = false;
+      el("tileOn").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
       wishName = "coin-" + (el("mintText").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
@@ -1665,6 +1687,7 @@
       el("stampOn").checked = false;
       el("diceOn").checked = false;
       el("puzzleOn").checked = false;
+      el("tileOn").checked = false;
       el("mint").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
@@ -1676,7 +1699,16 @@
     }
     el("clipBtn").addEventListener("click", makeClip);
     // 🎲 the dice maker
-    const MAKER_SWITCHES = ["puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    const MAKER_SWITCHES = ["tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    // 🏰 the dungeon tile maker
+    el("tileBtn").addEventListener("click", function () {
+      for (const id of MAKER_SWITCHES) el(id).checked = id === "tileOn";
+      wishName = "dungeon-" + el("tileKind").value + "-" + el("tileSquares").value + "x" + el("tileSquares").value;
+      el("wishNote").textContent = "🏰 Made a " + el("tileSquares").value + " × " + el("tileSquares").value + " " + el("tileKind").options[el("tileKind").selectedIndex].text.replace(/^\S+\s/, "").toLowerCase() + " tile. Untick \"Tile maker on\" to go back to models.";
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    });
+    for (const id of ["tileOn", "tileKind", "tileSquares", "tileHeight"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     // 🧩 the puzzle maker
     el("puzzleBtn").addEventListener("click", function () {
       for (const id of MAKER_SWITCHES) el(id).checked = id === "puzzleOn";
@@ -1697,7 +1729,7 @@
     // 🔖 the stamp maker
     el("stampBtn").addEventListener("click", function () {
       el("stampOn").checked = true;
-      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn"]) el(id).checked = false;
+      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn", "tileOn"]) el(id).checked = false;
       const words = el("stampText").value.trim() || "HI";
       wishName = "stamp-" + (words.toLowerCase().replace(/[^a-z0-9]+/g, "") || "hi");
       el("wishNote").textContent = "🔖 Made a stamp that says \"" + words + "\" (flipped, so it prints the right way). Untick \"Stamp maker on\" to go back to models.";

@@ -1711,6 +1711,77 @@ function forgeGameCoin(words, options) {
   return forgeDropSpecks(forgeSurfaceNets(values, n, n, nz, origin, cell));
 }
 
+// 🏰 DUNGEON TILES: floor squares on the 1-inch (25.4 mm) game grid, with stone walls, doors, corners and
+// pillars, that sit side by side to build a 3D dungeon map. Walls sit on the tile's edge (half a wall each side
+// would be thicker than the grid lines), so two tiles pushed together look like one room.
+const DUNGEON_TILE_KINDS = ["floor", "wall", "corner", "door", "corridor", "pillar", "stairs"];
+function forgeDungeonTile(options) {
+  const kind = DUNGEON_TILE_KINDS.includes(options && options.kind) ? options.kind : "floor";
+  const n = Math.max(1, Math.min(4, Math.round(Number(options && options.squares) || 2)));
+  const sq = 25.4, W = n * sq, half = W / 2;
+  const base = 3, wallT = 5, wallH = Math.max(12, Math.min(40, Number(options && options.height) || 22));
+  const box = function (x, y, z, x0, x1, y0, y1, z0, z1) { return Math.max(x0 - x, x - x1, y0 - y, y - y1, z0 - z, z - z1); };
+  const field = function (x, y, z) {
+    // the floor, with the grid carved in so minis line up, and a little stone pattern
+    let d = box(x, y, z, -half, half, -half, half, 0, base);
+    const gx = Math.abs(((x + half) % sq + sq) % sq - sq / 2) - (sq / 2 - 0.5);
+    const gy = Math.abs(((y + half) % sq + sq) % sq - sq / 2) - (sq / 2 - 0.5);
+    const groove = Math.max(Math.max(gx, gy), base - 0.6 - z);           // 1 mm grid lines, 0.6 mm deep
+    if (Math.abs(x) < half - 0.5 && Math.abs(y) < half - 0.5) d = Math.max(d, -groove);
+    const walls = [];
+    const back = function () { walls.push([-half, half, half - wallT, half]); };
+    const left = function () { walls.push([-half, -half + wallT, -half, half]); };
+    const right = function () { walls.push([half - wallT, half, -half, half]); };
+    if (kind === "wall" || kind === "corner" || kind === "door") back();
+    if (kind === "corner") left();
+    if (kind === "corridor") { left(); right(); }
+    for (const w of walls) {
+      let wall = box(x, y, z, w[0], w[1], w[2], w[3], 0, base + wallH);
+      // brick lines on the inside face: a shallow groove every 6 mm up, and staggered joints
+      const course = Math.floor((z - base) / 6);
+      const along = (w[1] - w[0] > w[3] - w[2]) ? x : y;
+      const rowGroove = (3 - Math.abs(((z - base) % 6 + 6) % 6 - 3)) - 0.4;                       // near each 6 mm line
+      const joint = (6 - Math.abs((((along + (course % 2) * 6) % 12) + 12) % 12 - 6)) - 0.4;        // near each 12 mm joint
+      const face = (w[1] - w[0] > w[3] - w[2]) ? (y - w[2]) : (w[0] === -half ? w[1] - x : x - w[0]);   // how far into the wall from the room side
+      if (z > base + 1 && z < base + wallH - 1) wall = Math.max(wall, -Math.max(Math.min(rowGroove, joint), face - 0.5));
+      d = Math.min(d, wall);
+    }
+    if (kind === "door") {
+      // a doorway in the middle of the back wall (one square wide, an arch on top) with a wooden door left open
+      const dw = Math.min(sq * 0.8, W - 6), dh = Math.min(wallH - 3, 18);
+      const ax = Math.abs(x), az = z - base;
+      const opening = Math.max(Math.min(Math.max(ax - dw / 2, az - (dh - dw / 2)), Math.hypot(ax, Math.max(0, az - (dh - dw / 2))) - dw / 2), -az + 0.01);
+      d = Math.max(d, -Math.max(opening, -(y - (half - wallT - 1)), y - half - 1));
+      const door = box(x, y, z, dw / 2 - 1.5, dw / 2, half - wallT - dw * 0.7, half - wallT, base, base + dh - dw / 2);   // swung open
+      d = Math.min(d, door);
+    }
+    if (kind === "pillar") d = Math.min(d, Math.max(Math.hypot(x, y) - Math.min(7, sq * 0.28), -z, z - base - wallH));
+    if (kind === "stairs") {
+      // steps going up toward the back, filling the middle of the tile
+      const steps = 5, run = (W - 8) / steps;
+      for (let k = 0; k < steps; k++) {
+        const y0 = -half + 4 + k * run;
+        d = Math.min(d, box(x, y, z, -half + 4, half - 4, y0, half - 4, 0, base + (k + 1) * (wallH * 0.7 / steps)));
+      }
+    }
+    return d;
+  };
+  const top = base + wallH + 1;
+  const cell = Math.max(0.42, W / 200);   // enough for the brick lines, without a huge file
+  const origin = [-half - 1, -half - 1, -cell * 2];
+  const nx = Math.ceil((W + 2) / cell) + 1, nz = Math.ceil((top + cell * 3) / cell) + 1;
+  const values = new Float32Array(nx * nx * nz);
+  for (let k = 0; k < nz; k++) {
+    const z = origin[2] + k * cell;
+    for (let j = 0; j < nx; j++) {
+      const y = origin[1] + j * cell;
+      let row = (k * nx + j) * nx;
+      for (let i = 0; i < nx; i++) values[row++] = field(origin[0] + i * cell, y, z);
+    }
+  }
+  return forgeDropSpecks(forgeSurfaceNets(values, nx, nx, nz, origin, cell));
+}
+
 // 🧩 PUZZLE MAKER: a flat jigsaw puzzle with real interlocking tabs, printed already cut apart.
 // The front photo (dark parts raised) or a word is pressed into the top. Each piece is "its grid square,
 // plus its own tabs, minus the tabs of its neighbours"; every piece is shrunk a little so there is a gap to pull them apart.
