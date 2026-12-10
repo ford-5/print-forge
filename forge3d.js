@@ -725,6 +725,11 @@ const FORGE_THINGS = {
     }
     return s;
   },
+  // 🏷️ A card holder: a little stand with a slot for a price tag, a name card or a photo
+  cardholder: function () {
+    return [fBox(0, 0, 4, 40, 18, 8, { blend: 0.8, round: 3 }), fCut(fBox(0, 0, 6, 44, 1.6, 6, { tip: 10, blend: 0 })),
+      fBall(-16, 0, 8, 6, 6, 4), fBall(16, 0, 8, 6, 6, 4)];
+  },
   dragonegg: function () {
     const s = [fBall(0, 0, 16, 26, 26, 34)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.push(fBall(Math.cos(a) * 11, Math.sin(a) * 11, 14 + (i % 2) * 8, 8, 8, 6)); }
@@ -750,7 +755,7 @@ const FORGE_SYNONYMS = {
   hamster: "mouse", gerbil: "mouse", reindeer: "deer", moose: "deer", elk: "deer", mammoth: "elephant", gryphon: "griffon", griffin: "griffon",
   phone: "phonestand", stand: "phonestand", tablet: "phonestand", plaque: "sign", nameplate: "sign",
   pencil: "pencilholder", pen: "pencilholder", pencils: "pencilholder", holder: "pencilholder", cookie: "coaster", mat: "coaster",
-  bauble: "ornament", decoration: "ornament", loot: "treasurepile", fog: "fogcloud", mist: "fogcloud", flames: "walloffire", hoard: "treasurepile", gold: "treasurepile", coins: "treasurepile",
+  bauble: "ornament", decoration: "ornament", loot: "treasurepile", pricetag: "cardholder", tagholder: "cardholder", cardstand: "cardholder", placecard: "cardholder", fog: "fogcloud", mist: "fogcloud", flames: "walloffire", hoard: "treasurepile", gold: "treasurepile", coins: "treasurepile",
   lamp: "lantern", candle: "lantern", beacon: "lighthouse", slug: "snail", raincloud: "cloud", sky: "cloud",
   cone: "icecream", gelato: "icecream", cup2: "trophy", award: "trophy", prize: "trophy", jackolantern: "pumpkin", muffin: "cupcake", cake: "birthdaycake", saucer: "spaceship", alien: "spaceship",
   camp: "tent", mill: "windmill", lava: "volcano", mountain: "volcano", snowhouse: "igloo", chime: "bell",
@@ -842,6 +847,7 @@ function forgeRecipe(text, noStack) {
   if (joined.includes("dicetower") || joined.includes("dicetray")) name = "dicetower";
   if (/boxwithalid|boxwithlid|lidbox|jewelrybox|jewellerybox|trinketbox|giftbox|boxandlid/.test(joined) || (words.includes("lid") && !name)) name = "lidbox";
   if (/treasurepile|pileoftreasure|pileofgold|pileofcoins|treasurehoard/.test(joined)) name = "treasurepile";
+  if (/cardholder|cardstand|pricetag|tagholder|nameholder|photoholder|placecard/.test(joined)) name = "cardholder";
   if (/walloffire|firewall/.test(joined)) name = "walloffire";
   if (/fogcloud|cloudoffog|fogmarker/.test(joined)) name = "fogcloud";
   if (/fireball/.test(joined)) name = "fireball";

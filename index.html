@@ -160,6 +160,7 @@
             <button class="btn small" id="drawUse">🎈 Puff it up!</button>
             <button class="btn ghost small" id="drawCookie">🍪 Cookie cutter</button>
             <button class="btn ghost small" id="drawKeychain">🔑 Keychain</button>
+            <button class="btn ghost small" id="drawStandee">🧍 Standee</button>
           </div>
         </details>
         <div class="addbar">
@@ -232,7 +233,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-09.1";
+    const PF_VERSION = "2026-12-09.2";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -680,6 +681,29 @@
           wishName = "my-keychain";
           readPhotos();
           el("wishNote").textContent = "🔑 Your drawing is now a keychain! Make the loop thicker with \"Puffed thickness\" if you like.";
+          el("wishNote").classList.add("good");
+        };
+        img.src = pad.toDataURL("image/png");
+      });
+      // 🧍 Standee: the drawing as a flat stand-up figure on a round base (for game tables)
+      el("drawStandee").addEventListener("click", function () {
+        const img = new Image();
+        img.onload = function () {
+          el("wish").value = "my standee";
+          makeWish("my standee");
+          el("cookie").checked = false;
+          el("plaque").checked = false;
+          el("keychain").checked = false;
+          el("puff").checked = true;
+          el("puffDepth").value = "5";
+          el("base").checked = true;
+          el("baseShape").value = "round";
+          el("size").value = "50";
+          showSliderValues();
+          photoImages.front = img;
+          wishName = "my-standee";
+          readPhotos();
+          el("wishNote").textContent = "🧍 Your drawing is now a standee on a base, ready for the game table!";
           el("wishNote").classList.add("good");
         };
         img.src = pad.toDataURL("image/png");
