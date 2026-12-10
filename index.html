@@ -149,6 +149,16 @@
             <canvas id="sideMask" class="hidden"></canvas>
           </label>
         </div>
+        <details id="mintBox" class="draw-box">
+          <summary>🪙 Or mint a game coin</summary>
+          <p class="hint">A round coin with a raised number or a short word on it (like 1, 5, 10, GOLD or a name). Print a handful to pay for things at game night!</p>
+          <div class="addbar">
+            <input type="text" id="mintText" maxlength="6" value="5" aria-label="What the coin says" class="shape-search" style="max-width: 140px; margin: 0;">
+            <label class="hint">Across <input type="number" id="mintSize" min="20" max="50" value="30" style="width: 64px;"> mm</label>
+            <button class="btn small" id="mintBtn">🪙 Mint it!</button>
+            <label class="check"><input type="checkbox" id="mint"> Coin maker on</label>
+          </div>
+        </details>
         <details id="drawBox" class="draw-box">
           <summary>✏️ Or draw your own outline</summary>
           <p class="hint">Draw a shape with your finger or mouse and color it in. It gets puffed up into a solid 3D model (great for cookie shapes, signs, animals, your own monster).</p>
@@ -233,7 +243,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-09.2";
+    const PF_VERSION = "2026-12-09.3";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -798,7 +808,11 @@
       rememberShapes();
       let result;
       try {
-        if (el("cookie").checked) {
+        if (el("mint").checked) {
+          const started = Date.now();
+          result = { tris: forgeGameCoin(el("mintText").value, { size: Number(el("mintSize").value) || 30 }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("cookie").checked) {
           if (!photos.front) {
             el("forgeStatus").textContent = "🍪 Add a front photo or a drawing";
             el("sizeInfo").textContent = "The cookie cutter follows the outline of your front photo, or of a shape you draw (✏️ Or draw your own outline).";
@@ -1468,6 +1482,17 @@
       el(id).addEventListener("input", function () { showSliderValues(); if (photos.front || photos.side) rebuildSoon(); });
     }
     for (const id of ["flip", "puff", "base", "detail", "keychain", "plaque", "magnet"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    // 🪙 the coin maker: its own size (the main Size box is for models)
+    el("mintBtn").addEventListener("click", function () {
+      el("mint").checked = true;
+      el("cookie").checked = false;
+      el("plaque").checked = false;
+      wishName = "coin-" + (el("mintText").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
+      el("wishNote").textContent = "🪙 Minted a coin that says \"" + (el("mintText").value.trim() || "1") + "\". Untick \"Coin maker on\" to go back to models.";
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    });
+    for (const id of ["mint", "mintText", "mintSize"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     el("cookie").addEventListener("change", function () { if (el("cookie").checked) el("plaque").checked = false; rebuildSoon(0); });
     el("colorParts").addEventListener("change", function () {
       // Turning colors on with no colors picked: give each part one, so there's something to see

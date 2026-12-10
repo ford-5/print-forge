@@ -1672,6 +1672,45 @@ function forgeCookieCutter(photo, options) {
   return forgeDropSpecks(forgeSurfaceNets(values, nx, ny, nz, origin, cell));
 }
 
+// 🪙 GAME COIN: a round coin with a raised rim and raised text (a number like "5", or a short
+// word) on its face. Real millimeters: options.size across (25 to 50 mm), 2.4 mm thick.
+function forgeGameCoin(words, options) {
+  const size = Math.max(20, Math.min(50, Number(options && options.size) || 30));
+  const r = size / 2, thick = 2.4, raise = 0.9, rimW = Math.max(1.2, size * 0.05);
+  const text = String(words || "1").trim().slice(0, 6) || "1";
+  const grid = forgeTextGrid(text);
+  const b = grid.box;
+  const tw = b.x1 - b.x0 + 1, th = b.y1 - b.y0 + 1;
+  const room = (r - rimW - 1.2) * 2;                        // the letters fit inside the rim
+  const mm = Math.min(room * 0.92 / tw, room * 0.62 / th);
+  const midU = (b.x0 + b.x1 + 1) / 2, midV = (b.y0 + b.y1 + 1) / 2;
+  const letters = function (x, y) {
+    const u = midU + x / mm, v = midV - y / mm;
+    const outU = Math.max(0, -u, u - (grid.w - 1)), outV = Math.max(0, -v, v - (grid.h - 1));
+    return (forgeSample(grid.edgeDist, grid.w, grid.h, u, v) + Math.sqrt(outU * outU + outV * outV)) * mm;
+  };
+  const field = function (x, y, z) {
+    const rr = Math.sqrt(x * x + y * y);
+    const disc = Math.max(rr - r, -z, z - thick);
+    const rim = Math.max(rr - r, (r - rimW) - rr, -z, z - (thick + raise));
+    const raised = Math.max(letters(x, y), rr - (r - rimW), -z, z - (thick + raise));
+    return Math.min(disc, rim, raised);
+  };
+  const cell = Math.max(0.17, size / 170);   // sharp enough for the letters, without a huge file
+  const origin = [-r - 1, -r - 1, -cell * 2];
+  const n = Math.ceil((size + 2) / cell) + 1, nz = Math.ceil((thick + raise + cell * 4) / cell) + 1;
+  const values = new Float32Array(n * n * nz);
+  for (let k = 0; k < nz; k++) {
+    const z = origin[2] + k * cell;
+    for (let j = 0; j < n; j++) {
+      const y = origin[1] + j * cell;
+      let row = (k * n + j) * n;
+      for (let i = 0; i < n; i++) values[row++] = field(origin[0] + i * cell, y, z);
+    }
+  }
+  return forgeDropSpecks(forgeSurfaceNets(values, n, n, nz, origin, cell));
+}
+
 function forgePlaque(img, options) {
   const size = Math.max(30, Math.min(250, Number(options.size) || 100));
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
