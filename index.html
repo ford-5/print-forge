@@ -41,20 +41,6 @@
       </div>
       <p id="challengeResult" class="note"></p>
     </div>
-    <div class="chips" id="ideas"></div>
-    <div id="heroRow" class="hidden">
-      <p class="note">🐉 Your Dragon Table heroes (tap one to make their mini):</p>
-      <div class="chips" id="heroChips"></div>
-    </div>
-    <div id="weekBuild" class="week-build">
-      <span class="week-tag">🏆 Build of the week</span>
-      <strong id="weekTitle"></strong>
-      <span id="weekWhy" class="note"></span>
-      <div class="week-buttons">
-        <button class="btn small" id="weekMake">🔨 Make it</button>
-        <button class="btn ghost small" id="weekDownload">⬇️ Download it</button>
-      </div>
-    </div>
     <p id="wishNote" class="note"></p>
   </section>
 
@@ -91,60 +77,47 @@
         <button class="btn ghost small" id="paintGuideBtn" title="A page to print: which color goes on which part">🖨️ Paint guide</button>
         <input id="turn" type="range" min="0" max="360" value="20" aria-label="Turn the model">
       </div>
-      <div class="settings">
-        <label class="field">Size (longest side, mm) <input type="number" id="size" min="10" max="250" value="50"></label>
-        <label class="field">Detail
-          <select id="detail">
-            <option value="60">Quick</option>
-            <option value="100" selected>Normal</option>
-            <option value="150">Fine (slower)</option>
-          </select>
-        </label>
-      </div>
-      <label class="field">🫧 Smoothness <output id="smoothValue">normal</output>
-        <input type="range" id="smooth" min="0" max="300" step="10" value="100" aria-label="Smoothness"></label>
-      <div class="base-row">
-        <label class="check"><input type="checkbox" id="base"> Stand it on a base:</label>
-        <select id="baseShape" aria-label="Base shape">
-          <option value="round">⚪ Round</option><option value="square">⬜ Square</option><option value="hex">⬡ Hexagon</option>
-          <option value="rock">🪨 Rock</option><option value="hill">⛰️ Grassy hill</option>
-        </select>
-      </div>
-      <label class="check"><input type="checkbox" id="keychain"> 🔑 Make it a keychain (adds a loop)</label>
-      <label class="check"><input type="checkbox" id="magnet"> 🧲 Fridge magnet (a pocket underneath for a 10 × 3 mm round magnet)</label>
-      <p id="magnetNote" class="hint hidden"></p>
-      <label class="check"><input type="checkbox" id="coinOn" checked> 🪙 Show a coin next to it, to see how big it really is</label>
-      <label class="field">✍️ Name text (raised letters on a little plate in front)
-        <input type="text" id="nameText" maxlength="24" placeholder="e.g. MIRA">
-      </label>
       <p id="sizeInfo" class="info"></p>
       <p id="printGuess" class="info print-guess"></p>
       <button class="btn big" id="downloadBtn">⬇ Download STL file</button>
-      <button class="btn ghost big" id="shelfSaveBtn" style="margin-top: 8px;">💾 Save to my creations</button>
-      <button class="btn ghost big" id="queueAddBtn" style="margin-top: 8px;">➕ Add to print queue</button>
-      <button class="btn ghost big" id="shareBtn" style="margin-top: 8px;">🔗 Copy a share link</button>
+      <div class="viewer-buttons">
+        <button class="btn ghost small" id="shelfSaveBtn">💾 Save</button>
+        <button class="btn ghost small" id="queueAddBtn">➕ Print queue</button>
+        <button class="btn ghost small" id="shareBtn">🔗 Share link</button>
+      </div>
       <p id="shelfNote" class="note"></p>
     </aside>
 
-    <div class="steps">
-      <!-- ===== my creations ===== -->
-      <section class="card">
-        <h2><span class="step">📚</span> My creations</h2>
-        <p class="hint">Everything you save with 💾 is kept here in this browser. Tap one to open it again. (Photos aren't saved, so add them again if you used one.)</p>
-        <div id="shelf" class="shelf"></div>
+    <div class="steps tabs-area">
+      <nav class="tabbar" role="tablist" aria-label="Print Forge tools">
+        <button class="tab active" role="tab" data-tab="ideas">✨ Ideas</button>
+        <button class="tab" role="tab" data-tab="photo">📷 Photo &amp; makers</button>
+        <button class="tab" role="tab" data-tab="shapes">🔧 Shapes</button>
+        <button class="tab" role="tab" data-tab="settings">⚙️ Settings</button>
+        <button class="tab" role="tab" data-tab="saved">📚 Saved</button>
+        <button class="tab" role="tab" data-tab="print">🖨️ Print</button>
+      </nav>
+      <div class="tab-panels">
+      <section class="card tab-panel" data-panel="ideas">
+        <h2><span class="step">✨</span> Ideas</h2>
+        <p class="hint">Tap an idea to build it, or type your own wish at the top.</p>
+    <div class="chips" id="ideas"></div>
+    <div id="heroRow" class="hidden">
+      <p class="note">🐉 Your Dragon Table heroes (tap one to make their mini):</p>
+      <div class="chips" id="heroChips"></div>
+    </div>
+    <div id="weekBuild" class="week-build">
+      <span class="week-tag">🏆 Build of the week</span>
+      <strong id="weekTitle"></strong>
+      <span id="weekWhy" class="note"></span>
+      <div class="week-buttons">
+        <button class="btn small" id="weekMake">🔨 Make it</button>
+        <button class="btn ghost small" id="weekDownload">⬇️ Download it</button>
+      </div>
+    </div>
       </section>
-
-      <!-- ===== print queue ===== -->
-      <section class="card">
-        <h2><span class="step">🖨️</span> Print queue</h2>
-        <p class="hint">The things you want to print next, in order. Tick one when it's printed. Tap a name to open it again.</p>
-        <p id="queueTotal" class="info"></p>
-        <div id="queue" class="queue"></div>
-        <button class="btn ghost small hidden" id="queueClear">🧹 Clear the printed ones</button>
-      </section>
-
       <!-- ===== sculpt with a photo ===== -->
-      <section class="card">
+      <section class="card tab-panel hidden" data-panel="photo">
         <h2><span class="step">1</span> Sculpt it from a real photo</h2>
         <p class="hint">Use a photo of the real thing on a <strong>plain background</strong> (a wall, a table, a sheet of paper). The outline is found for you (yellow line), the model is carved to match, and the photo's light and dark parts are pressed into the front. Photos stay on your device and are never uploaded.</p>
         <div class="photos">
@@ -237,9 +210,8 @@
           <label>Puffed thickness <output id="puffValue"></output><input type="range" id="puffDepth" min="4" max="60" value="22"></label>
         </div>
       </section>
-
       <!-- ===== the shapes ===== -->
-      <section class="card">
+      <section class="card tab-panel hidden" data-panel="shapes">
         <h2><span class="step">2</span> Change the shapes</h2>
         <p class="hint">Every model is made of simple shapes that melt together. <strong>Add</strong> shapes stick on, <strong>Cut</strong> shapes carve a hole (like the inside of a mug). Change any number and it rebuilds. x = left/right, y = front/back (minus is the front), z = up, in millimeters.</p>
         <div id="hollowRow" class="hollow-row hidden">
@@ -265,9 +237,53 @@
           <button class="btn ghost small" id="mirrorAllBtn" title="Copy every left-side shape to the right side (if it isn't there yet)">🪞 Mirror left → right</button>
         </div>
       </section>
-
+      <section class="card tab-panel hidden" data-panel="settings">
+        <h2><span class="step">⚙️</span> Size and extras</h2>
+      <div class="settings">
+        <label class="field">Size (longest side, mm) <input type="number" id="size" min="10" max="250" value="50"></label>
+        <label class="field">Detail
+          <select id="detail">
+            <option value="60">Quick</option>
+            <option value="100" selected>Normal</option>
+            <option value="150">Fine (slower)</option>
+          </select>
+        </label>
+      </div>
+      <label class="field">🫧 Smoothness <output id="smoothValue">normal</output>
+        <input type="range" id="smooth" min="0" max="300" step="10" value="100" aria-label="Smoothness"></label>
+      <div class="base-row">
+        <label class="check"><input type="checkbox" id="base"> Stand it on a base:</label>
+        <select id="baseShape" aria-label="Base shape">
+          <option value="round">⚪ Round</option><option value="square">⬜ Square</option><option value="hex">⬡ Hexagon</option>
+          <option value="rock">🪨 Rock</option><option value="hill">⛰️ Grassy hill</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="keychain"> 🔑 Make it a keychain (adds a loop)</label>
+      <label class="check"><input type="checkbox" id="magnet"> 🧲 Fridge magnet (a pocket underneath for a 10 × 3 mm round magnet)</label>
+      <p id="magnetNote" class="hint hidden"></p>
+      <label class="check"><input type="checkbox" id="coinOn" checked> 🪙 Show a coin next to it, to see how big it really is</label>
+      <label class="field">✍️ Name text (raised letters on a little plate in front)
+        <input type="text" id="nameText" maxlength="24" placeholder="e.g. MIRA">
+      </label>
+      </section>
+      <div class="tab-panel hidden saved-panel" data-panel="saved">
+      <!-- ===== my creations ===== -->
+      <section class="card">
+        <h2><span class="step">📚</span> My creations</h2>
+        <p class="hint">Everything you save with 💾 is kept here in this browser. Tap one to open it again. (Photos aren't saved, so add them again if you used one.)</p>
+        <div id="shelf" class="shelf"></div>
+      </section>
+      <!-- ===== print queue ===== -->
+      <section class="card">
+        <h2><span class="step">🖨️</span> Print queue</h2>
+        <p class="hint">The things you want to print next, in order. Tick one when it's printed. Tap a name to open it again.</p>
+        <p id="queueTotal" class="info"></p>
+        <div id="queue" class="queue"></div>
+        <button class="btn ghost small hidden" id="queueClear">🧹 Clear the printed ones</button>
+      </section>
+      </div>
       <!-- ===== help ===== -->
-      <section class="card tips">
+      <section class="card tips tab-panel hidden" data-panel="print">
         <h2><span class="step">3</span> Print it: your checklist</h2>
         <p class="hint">Tick each step as you go (it remembers, so you can come back).</p>
         <div id="printChecklist" class="checklist"></div>
@@ -278,6 +294,7 @@
           <p class="hint" id="allNames"></p>
         </details>
       </section>
+      </div>
     </div>
   </main>
 
@@ -291,7 +308,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-10.1";
+    const PF_VERSION = "2026-12-10.2";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -1111,6 +1128,7 @@
       if (bestD > 3) { el("forgeStatus").textContent = "🔎 That's the stand or an extra (not a shape)"; return; }
       el("shapeSearch").value = "";
       el("shapeBox").open = true;
+      showTab("shapes");
       drawShapeList();
       const row = el("shapeList").children[best];
       if (!row) return;
@@ -1222,7 +1240,6 @@
       el("wishNote").classList.add("good");
       drawShapeList();
       rebuildSoon(0);
-      window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function renderShelf() {
       const box = el("shelf");
@@ -1279,6 +1296,18 @@
       }
     }
     el("shelfSaveBtn").addEventListener("click", saveToShelf);
+    // 📺 TABS: one screen, no scrolling. Each tab shows one group of tools; the choice is remembered.
+    function showTab(name) {
+      const known = Array.from(document.querySelectorAll(".tab")).some(function (t) { return t.dataset.tab === name; });
+      if (!known) name = "ideas";
+      for (const t of document.querySelectorAll(".tab")) { t.classList.toggle("active", t.dataset.tab === name); t.setAttribute("aria-selected", String(t.dataset.tab === name)); }
+      for (const p of document.querySelectorAll(".tab-panel")) p.classList.toggle("hidden", p.dataset.panel !== name);
+      document.querySelector(".tab-panels").scrollTop = 0;
+      try { localStorage.setItem("printForgeTab", name); } catch (error) { /* fine: it just won't remember */ }
+    }
+    for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", function () { showTab(t.dataset.tab); });
+    try { showTab(localStorage.getItem("printForgeTab") || "ideas"); } catch (error) { showTab("ideas"); }
+    el("shelfSaveBtn").addEventListener("click", function () { setTimeout(function () { if (el("shelfNote").classList.contains("good")) el("shelfNote").textContent += " (📚 Saved tab)"; }, 0); });
     el("queueAddBtn").addEventListener("click", addToQueue);
     el("queueClear").addEventListener("click", function () { storeQueue(loadQueue().filter(function (item) { return !item.done; })); renderQueue(); });
     renderQueue();

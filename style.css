@@ -320,3 +320,80 @@ body.tt-open { overflow: hidden; }
 .queue-row.done .queue-name { text-decoration: line-through; opacity: 0.6; }
 .queue-name { flex: 1 1 140px; text-align: left; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; padding: 4px 0; }
 .queue-info { font-size: 0.85em; opacity: 0.8; }
+
+/* =====================================================================
+   📺 ONE SCREEN: the page never scrolls. The model stays on the left (on top on phones),
+   the tools sit in tabs on the right; a long tab scrolls inside its own box.
+   ===================================================================== */
+html, body { height: 100%; }
+body { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+.topbar { flex: none; padding: 8px 16px; }
+.hero { flex: none; margin: 8px auto 0; width: 100%; }
+.hero h1, .hero > p:not(.note) { display: none; }
+.hero .wish { margin-top: 0; max-width: none; }
+.hero #wishNote { margin: 4px 0 0; min-height: 1.2em; }
+.workbench {
+  flex: 1; min-height: 0; width: 100%; margin: 8px auto 6px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch;
+}
+.viewer {
+  position: static; order: 0; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; padding: 12px;
+}
+.viewer .stage { flex: 1 1 auto; min-height: 120px; display: grid; place-items: center; container-type: size; }
+/* the biggest square that fits the box (cq = a share of the box's own width/height) */
+.viewer .stage canvas { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); aspect-ratio: auto; }
+.viewer .turnbar { margin: 8px 0 4px; }
+.viewer .info { margin: 2px 0; font-size: 0.85rem; }
+.viewer-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.viewer #shelfNote { margin: 4px 0 0; }
+.tabs-area { display: flex; flex-direction: column; min-height: 0; gap: 8px; }
+.tabbar { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+.tab {
+  border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+  border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.88rem; font-weight: 600;
+}
+.tab:hover { border-color: var(--teal); color: var(--teal); }
+.tab.active { background: var(--orange); border-color: var(--orange); color: #fff; }
+.tab-panels { flex: 1; min-height: 0; overflow: auto; border-radius: var(--radius); }
+.saved-panel { display: grid; gap: 12px; }
+.saved-panel.hidden { display: none; }
+footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
+
+/* phones and narrow windows: the model on top, the tabs underneath */
+@media (max-width: 900px) {
+  .workbench { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 46%) minmax(0, 1fr); gap: 8px; padding: 0 10px; }
+  .viewer { order: 0; padding: 8px; }
+  .viewer .settings-extra, .viewer .turnbar .look-pick { display: none; }
+  .tagline { display: none; }
+  .hero { padding: 0 10px; }
+  .hero .chips { margin: 6px 0 0; }
+  footer { display: none; }
+}
+@media (max-width: 520px) {
+  .viewer .turnbar { gap: 6px; }
+  .viewer .turnbar .btn, .viewer .turnbar .check { font-size: 0.75rem; padding: 4px 8px; }
+  #paintGuideBtn, #turntableBtn { display: none; }
+  .hero .wish { flex-wrap: wrap; border-radius: 18px; }
+  #surpriseBtn, #micBtn { width: auto; }
+  #challengeBtn { display: none; }
+  .btn.big { padding: 10px 14px; font-size: 0.95rem; }
+}
+/* 📱 one screen on a phone: the wish box on one line, a smaller model, the download button always showing */
+@media (max-width: 520px) {
+  .topbar { padding: 6px 10px; }
+  .logo { width: 30px; height: 30px; }
+  .hero .wish { flex-direction: row; flex-wrap: nowrap; border-radius: 999px; padding: 4px; gap: 4px; }
+  .hero .wish input { font-size: 1rem; padding: 6px 10px; }
+  .hero .wish .btn { width: auto; padding: 8px 12px; font-size: 0.9rem; }
+  #surpriseBtn { font-size: 0; padding: 8px 10px; }                  /* just the 🎲 on a phone */
+  #surpriseBtn::first-letter { font-size: 1rem; }
+  #micBtn { padding: 8px 10px; }
+  .hero #wishNote { font-size: 0.8rem; max-height: 2.6em; overflow: hidden; }
+  .viewer .info:not(:first-of-type), .viewer .print-guess { display: none; }
+  .viewer .info { font-size: 0.75rem; }
+  .viewer .turnbar input[type=range] { display: none; }
+  .viewer-buttons .btn { font-size: 0.75rem; padding: 6px 4px; }
+  .tab { padding: 5px 9px; font-size: 0.8rem; }
+  .tab-panels .card { padding: 14px; }
+}
