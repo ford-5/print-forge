@@ -1711,6 +1711,110 @@ function forgeGameCoin(words, options) {
   return forgeDropSpecks(forgeSurfaceNets(values, n, n, nz, origin, cell));
 }
 
+// 🧩 PUZZLE MAKER: a flat jigsaw puzzle with real interlocking tabs, printed already cut apart.
+// The front photo (dark parts raised) or a word is pressed into the top. Each piece is "its grid square,
+// plus its own tabs, minus the tabs of its neighbours"; every piece is shrunk a little so there is a gap to pull them apart.
+function forgePuzzle(img, options) {
+  const size = Math.max(50, Math.min(200, Number(options && options.size) || 100));
+  const want = [4, 6, 9, 12, 16, 20, 24].includes(Number(options && options.pieces)) ? Number(options.pieces) : 12;
+  const iw = img ? (img.naturalWidth || img.width) : 4, ih = img ? (img.naturalHeight || img.height) : 3;
+  const W = iw >= ih ? size : size * iw / ih, H = iw >= ih ? size * ih / iw : size;
+  // pick columns × rows close to square pieces
+  let cols = 2, rows = 2, best = Infinity;
+  for (let c = 2; c <= 6; c++) for (let r = 2; r <= 6; r++) {
+    if (c * r !== want && !(want === 6 && c * r === 6)) continue;
+    const shape = Math.abs(Math.log((W / c) / (H / r)));
+    if (shape < best) { best = shape; cols = c; rows = r; }
+  }
+  if (best === Infinity) { cols = Math.max(2, Math.round(Math.sqrt(want * W / H))); rows = Math.max(2, Math.round(want / cols)); }
+  const cw = W / cols, ch = H / rows, s = Math.min(cw, ch);
+  const cell = Math.max(0.42, size / 230);   // coarse enough for a small file...
+  const gap = Math.max(0.6, cell * 1.5), base = 2.4, raise = 1.0;   // ...with a gap wide enough to stay open (looser on big puzzles)
+  // which way each tab points (a fixed pattern, so the same puzzle comes out every time)
+  let seed = 7;
+  const flip = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 < 0.5 ? 1 : -1; };
+  const tabX = [], tabY = [];   // tabX[i][j]: the edge right of piece (i,j); tabY[i][j]: the edge above it
+  for (let i = 0; i < cols; i++) { tabX.push([]); tabY.push([]); for (let j = 0; j < rows; j++) { tabX[i].push(flip()); tabY[i].push(flip()); } }
+  const r = 0.17 * s, reach = 0.2 * s, neck = 0.085 * s;
+  const left = -W / 2, bottom = -H / 2;
+  // a tab sticking out of an edge: centre point (cx, cy), pointing along (dx, dy)
+  const tab = function (x, y, cx, cy, dx, dy) {
+    const px = x - (cx + dx * reach), py = y - (cy + dy * reach);
+    const knob = Math.sqrt(px * px + py * py) - r;
+    // the neck: a short bar from the edge to the knob
+    const along = (x - cx) * dx + (y - cy) * dy, side = Math.abs((x - cx) * dy - (y - cy) * dx);
+    const bar = Math.max(-along - neck, along - reach, side - neck);   // starts a little inside the piece, so the tab stays joined on
+    return Math.min(knob, bar);
+  };
+  const piece = function (i, j, x, y) {
+    const x0 = left + i * cw, x1 = x0 + cw, y0 = bottom + j * ch, y1 = y0 + ch;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    let d = Math.max(x0 - x, x - x1, y0 - y, y - y1);
+    const own = [], theirs = [];
+    // tabX > 0: the tab belongs to the left piece and sticks out to the right (+x); < 0: the right piece's tab sticks out left.
+    // A neighbour's tab points INTO this piece, so it is cut away here.
+    if (i < cols - 1) { if (tabX[i][j] > 0) own.push([x1, my, 1, 0]); else theirs.push([x1, my, -1, 0]); }
+    if (i > 0) { if (tabX[i - 1][j] < 0) own.push([x0, my, -1, 0]); else theirs.push([x0, my, 1, 0]); }
+    if (j < rows - 1) { if (tabY[i][j] > 0) own.push([mx, y1, 0, 1]); else theirs.push([mx, y1, 0, -1]); }
+    if (j > 0) { if (tabY[i][j - 1] < 0) own.push([mx, y0, 0, -1]); else theirs.push([mx, y0, 0, 1]); }
+    for (const t of own) d = Math.min(d, tab(x, y, t[0], t[1], t[2], t[3]));
+    for (const t of theirs) d = Math.max(d, -tab(x, y, t[0], t[1], t[2], t[3]));
+    return d;
+  };
+  // what is pressed into the top: the photo (dark = raised) or a word
+  let height = function () { return 0; };
+  if (img) {
+    const nx = Math.max(8, Math.round(W / 0.4)), ny = Math.max(8, Math.round(H / 0.4));
+    const canvas = document.createElement("canvas");
+    canvas.width = nx; canvas.height = ny;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, nx, ny);
+    const px = ctx.getImageData(0, 0, nx, ny).data;
+    const gray = new Float32Array(nx * ny);
+    let lo = 1, hi = 0;
+    for (let k = 0; k < nx * ny; k++) { gray[k] = (0.3 * px[k * 4] + 0.59 * px[k * 4 + 1] + 0.11 * px[k * 4 + 2]) / 255; lo = Math.min(lo, gray[k]); hi = Math.max(hi, gray[k]); }
+    height = function (x, y) {
+      const u = Math.min(Math.max(Math.round((x - left) / W * nx - 0.5), 0), nx - 1), v = Math.min(Math.max(Math.round((1 - (y - bottom) / H) * ny - 0.5), 0), ny - 1);
+      return (1 - (gray[v * nx + u] - lo) / Math.max(hi - lo, 0.01)) * raise;
+    };
+  } else {
+    const text = String((options && options.text) || "PUZZLE").trim().slice(0, 12) || "PUZZLE";
+    const grid = forgeTextGrid(text), b = grid.box;
+    const tw = b.x1 - b.x0 + 1, th = b.y1 - b.y0 + 1;
+    const mm = Math.min(W * 0.85 / tw, H * 0.6 / th);
+    const midU = (b.x0 + b.x1 + 1) / 2, midV = (b.y0 + b.y1 + 1) / 2;
+    height = function (x, y) {
+      const u = midU + x / mm, v = midV - y / mm;
+      if (u < 0 || v < 0 || u > grid.w - 1 || v > grid.h - 1) return 0;
+      return forgeSample(grid.edgeDist, grid.w, grid.h, u, v) < 0 ? raise : 0;
+    };
+  }
+  const field = function (x, y, z) {
+    const i = Math.min(Math.max(Math.floor((x - left) / cw), 0), cols - 1), j = Math.min(Math.max(Math.floor((y - bottom) / ch), 0), rows - 1);
+    let flat = Infinity;
+    for (const [di, dj] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= cols || b >= rows) continue;
+      flat = Math.min(flat, piece(a, b, x, y) + gap / 2);
+    }
+    return Math.max(flat, -z, z - base - height(x, y));
+  };
+  const origin = [left - 1, bottom - 1, -cell * 2];
+  const nx = Math.ceil((W + 2) / cell) + 1, ny = Math.ceil((H + 2) / cell) + 1, nz = Math.ceil((base + raise + cell * 4) / cell) + 1;
+  const values = new Float32Array(nx * ny * nz);
+  for (let k = 0; k < nz; k++) {
+    const z = origin[2] + k * cell;
+    for (let j = 0; j < ny; j++) {
+      const y = origin[1] + j * cell;
+      let row = (k * ny + j) * nx;
+      for (let i = 0; i < nx; i++) values[row++] = field(origin[0] + i * cell, y, z);
+    }
+  }
+  const tris = forgeSurfaceNets(values, nx, ny, nz, origin, cell);
+  tris.pieces = cols * rows;
+  return tris;
+}
+
 // 🎲 DICE MAKER: real game dice (d4, d6, d8, d10, d12, d20) with the numbers carved into the faces.
 // A die is the inside of a set of flat faces (each face is a plane: "how far am I past it?"),
 // turned so one face lies flat on the printer bed. Opposite faces add up to sides + 1, like real dice.

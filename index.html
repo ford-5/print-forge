@@ -169,6 +169,21 @@
           </div>
           <p class="hint">Tip: fill the carved numbers with paint or a crayon, then wipe the face clean so they stand out.</p>
         </details>
+        <details id="puzzleBox" class="draw-box">
+          <summary>🧩 Or make a jigsaw puzzle</summary>
+          <p class="hint">A flat puzzle with real interlocking pieces, printed already cut apart. Add a front photo above and its dark parts come out raised (great to paint), or type a word if you have no photo.</p>
+          <div class="addbar">
+            <select id="puzzlePieces" aria-label="How many pieces">
+              <option value="4">4 pieces</option><option value="6">6 pieces</option><option value="9">9 pieces</option>
+              <option value="12" selected>12 pieces</option><option value="16">16 pieces</option><option value="20">20 pieces</option><option value="24">24 pieces</option>
+            </select>
+            <label class="hint">Wide <input type="number" id="puzzleSize" min="50" max="200" value="100" style="width: 70px;"> mm</label>
+            <input type="text" id="puzzleText" maxlength="12" value="PUZZLE" aria-label="The word on the puzzle (if there's no photo)" class="shape-search" style="max-width: 140px; margin: 0;">
+            <button class="btn small" id="puzzleBtn">🧩 Make the puzzle</button>
+            <label class="check"><input type="checkbox" id="puzzleOn"> Puzzle maker on</label>
+          </div>
+          <p class="hint">Tip: print it flat with a first layer that isn't squashed too much, so the thin gaps stay open. Snap the pieces apart gently.</p>
+        </details>
         <details id="stampBox" class="draw-box">
           <summary>🔖 Or make a stamp</summary>
           <p class="hint">A word or a name becomes a stamp. The letters are flipped on purpose, so they come out the right way round when you press it on paper. Use a stamp pad, or press it into clay or cookie dough!</p>
@@ -308,7 +323,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-10.3";
+    const PF_VERSION = "2026-12-10.4";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -873,7 +888,11 @@
       rememberShapes();
       let result;
       try {
-        if (el("diceOn").checked) {
+        if (el("puzzleOn").checked) {
+          const started = Date.now();
+          result = { tris: forgePuzzle(photoImages.front || null, { size: Number(el("puzzleSize").value) || 100, pieces: Number(el("puzzlePieces").value), text: el("puzzleText").value }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("diceOn").checked) {
           const started = Date.now();
           result = { tris: forgeDie({ sides: Number(el("diceSides").value), size: Number(el("diceSize").value) || 20 }), seconds: 0 };
           result.seconds = (Date.now() - started) / 1000;
@@ -1631,6 +1650,7 @@
       el("clipOn").checked = false;
       el("stampOn").checked = false;
       el("diceOn").checked = false;
+      el("puzzleOn").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
       wishName = "coin-" + (el("mintText").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
@@ -1644,6 +1664,7 @@
       el("clipOn").checked = true;
       el("stampOn").checked = false;
       el("diceOn").checked = false;
+      el("puzzleOn").checked = false;
       el("mint").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
@@ -1655,7 +1676,16 @@
     }
     el("clipBtn").addEventListener("click", makeClip);
     // 🎲 the dice maker
-    const MAKER_SWITCHES = ["diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    const MAKER_SWITCHES = ["puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    // 🧩 the puzzle maker
+    el("puzzleBtn").addEventListener("click", function () {
+      for (const id of MAKER_SWITCHES) el(id).checked = id === "puzzleOn";
+      wishName = "puzzle-" + el("puzzlePieces").value;
+      el("wishNote").textContent = "🧩 Made a " + el("puzzlePieces").value + "-piece puzzle" + (photoImages.front ? " from your photo" : " that says \"" + (el("puzzleText").value.trim() || "PUZZLE") + "\"") + ". Untick \"Puzzle maker on\" to go back to models.";
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    });
+    for (const id of ["puzzleOn", "puzzlePieces", "puzzleSize", "puzzleText"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     el("diceBtn").addEventListener("click", function () {
       for (const id of MAKER_SWITCHES) el(id).checked = id === "diceOn";
       wishName = "d" + el("diceSides").value;
@@ -1667,7 +1697,7 @@
     // 🔖 the stamp maker
     el("stampBtn").addEventListener("click", function () {
       el("stampOn").checked = true;
-      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn"]) el(id).checked = false;
+      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn"]) el(id).checked = false;
       const words = el("stampText").value.trim() || "HI";
       wishName = "stamp-" + (words.toLowerCase().replace(/[^a-z0-9]+/g, "") || "hi");
       el("wishNote").textContent = "🔖 Made a stamp that says \"" + words + "\" (flipped, so it prints the right way). Untick \"Stamp maker on\" to go back to models.";
