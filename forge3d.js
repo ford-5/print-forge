@@ -1711,6 +1711,135 @@ function forgeGameCoin(words, options) {
   return forgeDropSpecks(forgeSurfaceNets(values, n, n, nz, origin, cell));
 }
 
+// 🎲 DICE MAKER: real game dice (d4, d6, d8, d10, d12, d20) with the numbers carved into the faces.
+// A die is the inside of a set of flat faces (each face is a plane: "how far am I past it?"),
+// turned so one face lies flat on the printer bed. Opposite faces add up to sides + 1, like real dice.
+function forgeDiceFaces(sides) {
+  const phi = (1 + Math.sqrt(5)) / 2;
+  const list = [];
+  const add = function (x, y, z) { const l = Math.hypot(x, y, z); list.push([x / l, y / l, z / l]); };
+  if (sides === 4) { add(1, 1, 1); add(1, -1, -1); add(-1, 1, -1); add(-1, -1, 1); }
+  else if (sides === 6) { add(0, 0, 1); add(0, 0, -1); add(1, 0, 0); add(-1, 0, 0); add(0, 1, 0); add(0, -1, 0); }
+  else if (sides === 8) { for (const x of [1, -1]) for (const y of [1, -1]) { add(x, y, 1); add(-x, -y, -1); } }
+  else if (sides === 10) {
+    for (let k = 0; k < 5; k++) {
+      const a = k * Math.PI * 2 / 5, b = a + Math.PI / 5;
+      add(Math.cos(a), Math.sin(a), 0.62); add(-Math.cos(a), -Math.sin(a), -0.62);   // opposite pairs (b-side faces come from the minus copies)
+    }
+  }
+  else if (sides === 12) { for (const a of [1, -1]) for (const b of [1, -1]) { add(0, a, b * phi); add(0, -a, -b * phi); add(a, b * phi, 0); add(-a, -b * phi, 0); add(b * phi, 0, a); add(-b * phi, 0, -a); } }
+  else if (sides === 20) {
+    for (const a of [1, -1]) for (const b of [1, -1]) {
+      add(0, a / phi, b * phi); add(0, -a / phi, -b * phi); add(a / phi, b * phi, 0); add(-a / phi, -b * phi, 0); add(b * phi, 0, a / phi); add(-b * phi, 0, -a / phi);
+    }
+    for (const a of [1, -1]) for (const b of [1, -1]) { add(1, a, b); add(-1, -a, -b); }
+  }
+  // the 12- and 20-sided lists above add some faces twice: keep each direction once (pairs stay together)
+  const unique = [];
+  for (const n of list) if (!unique.some(function (m) { return Math.abs(m[0] - n[0]) + Math.abs(m[1] - n[1]) + Math.abs(m[2] - n[2]) < 1e-6; })) unique.push(n);
+  return unique;
+}
+function forgeDie(options) {
+  const sides = [4, 6, 8, 10, 12, 20].includes(Number(options && options.sides)) ? Number(options.sides) : 20;
+  const size = Math.max(12, Math.min(40, Number(options && options.size) || 20));
+  let faces = forgeDiceFaces(sides);
+  // turn the die so face 0 points straight down (it lies flat on the bed)
+  const down = [0, 0, -1], a = faces[0];
+  const dot = a[0] * down[0] + a[1] * down[1] + a[2] * down[2];
+  const turn = function (v) {
+    if (dot < -0.9999) return [v[0], -v[1], -v[2]];                        // already pointing up: flip it over
+    const k = [a[1] * down[2] - a[2] * down[1], a[2] * down[0] - a[0] * down[2], a[0] * down[1] - a[1] * down[0]];
+    const kv = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]];
+    const kkv = [k[1] * kv[2] - k[2] * kv[1], k[2] * kv[0] - k[0] * kv[2], k[0] * kv[1] - k[1] * kv[0]];
+    const f = 1 / (1 + dot);
+    return [v[0] + kv[0] + kkv[0] * f, v[1] + kv[1] + kkv[1] * f, v[2] + kv[2] + kkv[2] * f];
+  };
+  faces = faces.map(turn);
+  const r = size / 2 * ({ 4: 0.55, 6: 1, 8: 0.85, 10: 0.8, 12: 0.9, 20: 0.92 })[sides];   // distance from the middle to each face
+  const reach = r * ({ 4: 3.05, 6: 1.75, 8: 1.75, 10: 2.1, 12: 1.3, 20: 1.3 })[sides];   // to the farthest corner
+  const textH = size * ({ 4: 0.17, 6: 0.42, 8: 0.3, 10: 0.26, 12: 0.24, 20: 0.16 })[sides];
+  const depth = Math.max(0.5, size * 0.03);
+  // which number goes on which face: opposite faces add up to sides + 1 (a d10 uses 0-9)
+  const numbers = new Array(faces.length).fill(0);
+  let next = 1;
+  for (let i = 0; i < faces.length; i++) {
+    if (numbers[i]) continue;
+    const j = faces.findIndex(function (m, jj) { return jj !== i && !numbers[jj] && Math.abs(m[0] + faces[i][0]) + Math.abs(m[1] + faces[i][1]) + Math.abs(m[2] + faces[i][2]) < 1e-6; });
+    numbers[i] = next;
+    if (j >= 0) numbers[j] = sides + 1 - next;
+    next++;
+  }
+  const label = function (n) { const t = sides === 10 ? String(n % 10) : String(n); return t === "6" || t === "9" ? t + "." : t; };
+  const glyphCache = {};
+  const glyph = function (text) {
+    if (!glyphCache[text]) {
+      const grid = forgeTextGrid(text), b = grid.box;
+      const tw = b.x1 - b.x0 + 1, th = b.y1 - b.y0 + 1;
+      glyphCache[text] = { grid: grid, mm: Math.min(textH / th, textH * 1.3 / tw), midU: (b.x0 + b.x1 + 1) / 2, midV: (b.y0 + b.y1 + 1) / 2 };
+    }
+    return glyphCache[text];
+  };
+  // each face gets its labels: a centre, an "up" direction on the face, and the text.
+  // A d4 is special: each face shows the three numbers of the corners around it, each pointing at its corner,
+  // so the number at the TOP corner is your roll (the same on all three faces you can see).
+  const labels = faces.map(function (n, i) {
+    const centre = [n[0] * r, n[1] * r, n[2] * r];
+    const flatUp = function (want) {
+      const d = want[0] * n[0] + want[1] * n[1] + want[2] * n[2];
+      const u = [want[0] - d * n[0], want[1] - d * n[1], want[2] - d * n[2]];
+      const l = Math.hypot(u[0], u[1], u[2]);
+      return l < 1e-6 ? null : [u[0] / l, u[1] / l, u[2] / l];
+    };
+    if (sides === 4) {
+      const out = [];
+      faces.forEach(function (m, j) {
+        if (j === i) return;
+        const corner = [-m[0] * r * 3, -m[1] * r * 3, -m[2] * r * 3];   // the corner across from face j
+        const up = flatUp([corner[0] - centre[0], corner[1] - centre[1], corner[2] - centre[2]]);
+        const at = [centre[0] + up[0] * r * 0.95, centre[1] + up[1] * r * 0.95, centre[2] + up[2] * r * 0.95];
+        out.push({ at: at, up: up, text: label(numbers[j]) });
+      });
+      return out;
+    }
+    const up = flatUp([0, 0, 1]) || flatUp([0, 1, 0]);
+    return [{ at: centre, up: up, text: label(numbers[i]) }];
+  });
+  const field = function (x, y, z) {
+    let worst = -Infinity, near = 0;
+    for (let i = 0; i < faces.length; i++) {
+      const n = faces[i], d = x * n[0] + y * n[1] + z * n[2] - r;
+      if (d > worst) { worst = d; near = i; }
+    }
+    if (worst < -depth - 0.5) return worst;          // deep inside: no number reaches here
+    const n = faces[near];
+    let carve = Infinity;
+    for (const lab of labels[near]) {
+      const right = [lab.up[1] * n[2] - lab.up[2] * n[1], lab.up[2] * n[0] - lab.up[0] * n[2], lab.up[0] * n[1] - lab.up[1] * n[0]];
+      const px = x - lab.at[0], py = y - lab.at[1], pz = z - lab.at[2];
+      const along = px * right[0] + py * right[1] + pz * right[2], upward = px * lab.up[0] + py * lab.up[1] + pz * lab.up[2];
+      const g = glyph(lab.text);
+      const u = g.midU + along / g.mm, v = g.midV - upward / g.mm;
+      const outU = Math.max(0, -u, u - (g.grid.w - 1)), outV = Math.max(0, -v, v - (g.grid.h - 1));
+      carve = Math.min(carve, (forgeSample(g.grid.edgeDist, g.grid.w, g.grid.h, u, v) + Math.sqrt(outU * outU + outV * outV)) * g.mm);
+    }
+    const cut = Math.max(carve, -depth - worst);    // inside the letters, and no deeper than the carving depth
+    return Math.max(worst, -cut);
+  };
+  const cell = Math.max(0.22, size / 90);   // sharp enough for the numbers, without a huge file
+  const origin = [-reach - 1, -reach - 1, -cell * 2];
+  const n = Math.ceil((reach * 2 + 2) / cell) + 1, nz = Math.ceil((r + reach + cell * 4) / cell) + 1;
+  const values = new Float32Array(n * n * nz);
+  for (let k = 0; k < nz; k++) {
+    const z = origin[2] + k * cell;
+    for (let j = 0; j < n; j++) {
+      const y = origin[1] + j * cell;
+      let row = (k * n + j) * n;
+      for (let i = 0; i < n; i++) values[row++] = field(origin[0] + i * cell, y, z - r);   // z - r: the bottom face sits on z = 0
+    }
+  }
+  return forgeDropSpecks(forgeSurfaceNets(values, n, n, nz, origin, cell));
+}
+
 // 🔖 STAMP MAKER: a word becomes a rubber-stamp shape. The letters are MIRRORED so they print the
 // right way round on paper. It prints standing on its knob: knob → a 45° flare (no supports) → plate → raised letters on top.
 function forgeStamp(words, options) {

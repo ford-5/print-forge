@@ -28,7 +28,7 @@
 21. 🔨 **Snap-together models**: big models split into parts with pegs and holes.
 22. 🏗️ **Moving joints**: arms and legs that bend, printed in place.
 23. ✅ BUILT · 🔨 **Boxes with lids** that really close (treasure chests, jewelry boxes).
-24. 🔨 **Dice** (d4, d6, d8, d10, d12, d20) with numbers on the faces.
+24. 🔨 **Dice** (d4, d6, d8, d10, d12, d20) with numbers on the faces. ✅ BUILT
 
 ## 3. Photos and sculpting
 25. ✅ BUILT · ⭐🔨 **Photo → plaque / lithophane**: your photo becomes a thin tile that shows the picture when you hold it up to a light.
