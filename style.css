@@ -427,3 +427,17 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
 /* 👆 tap the background on the outline picture */
 .drop canvas { cursor: crosshair; }
 .tap-hint { margin: 6px 0; }
+
+/* 🎚️ the fine tuner in the Shapes tab */
+.tuner { border: 2px solid var(--orange); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: var(--bg); }
+.tuner.empty .tuner-grid, .tuner.empty .addbar { display: none; }
+.tuner-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tuner-head select { font: inherit; max-width: 100%; }
+.tuner-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; margin-top: 6px; }
+.tune-label { font-weight: 700; margin-right: 6px; }
+.tune-pad { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.tune-sliders { display: grid; gap: 4px; }
+.tune-sliders label { display: grid; grid-template-columns: 8.5em 1fr 4.2em; align-items: center; gap: 6px; font-size: 0.88rem; }
+.tune-sliders output { order: 2; text-align: right; font-variant-numeric: tabular-nums; }
+.tune-sliders input { order: 1; width: 100%; }
+@media (max-width: 600px) { .tuner-grid { grid-template-columns: 1fr; } }

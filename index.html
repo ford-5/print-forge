@@ -261,17 +261,9 @@
       <section class="card tab-panel hidden" data-panel="shapes">
         <h2><span class="step">🔧</span> Change the shapes</h2>
         <p class="hint">Every model is made of simple shapes that melt together. <strong>Add</strong> shapes stick on, <strong>Cut</strong> shapes carve a hole (like the inside of a mug). Change any number and it rebuilds. x = left/right, y = front/back (minus is the front), z = up, in millimeters.</p>
-        <div id="hollowRow" class="hollow-row hidden">
-          <label>🥛 Wall thickness <output id="wallValue"></output>
-            <input type="range" id="wallThick" min="0.8" max="6" step="0.2" value="2"></label>
-          <p class="hint">For hollow things (mugs, cups, pots, holders): thin walls print faster, thick walls are stronger. 1.2 mm or more is safest. The floor gets the same thickness.</p>
+        <div class="addbar">
+          <button class="btn small" id="scratchBtn" title="Clear everything and build your own model from basic shapes">🆕 Start from scratch</button>
         </div>
-        <details id="shapeBox">
-          <summary>Show the <span id="shapeCount">0 shapes</span></summary>
-          <input type="search" id="shapeSearch" class="shape-search" placeholder="🔎 Find a shape: left ear, top, cut, ball, #4…" aria-label="Find a shape">
-          <p id="shapeFound" class="hint"></p>
-          <div id="shapeList"></div>
-        </details>
         <div class="addbar">
           <button class="btn ghost small" data-add="ball">+ Ball</button>
           <button class="btn ghost small" data-add="box">+ Box</button>
@@ -283,6 +275,52 @@
           <button class="btn ghost small" id="redoBtn" title="Redo it">↪ Redo</button>
           <button class="btn ghost small" id="mirrorAllBtn" title="Copy every left-side shape to the right side (if it isn't there yet)">🪞 Mirror left → right</button>
         </div>
+        <!-- 🎚️ FINE TUNER: pick a shape (tap it in the 3D view, or here) and nudge it, resize it and turn it -->
+        <div id="tuner" class="tuner">
+          <div class="tuner-head">
+            <strong>🎚️ Fine tuner</strong>
+            <select id="tunePick" aria-label="Which shape to fine-tune"></select>
+          </div>
+          <p class="hint" id="tunerHint">Tap a part of the model in the 3D view (or pick it above) to fine-tune it.</p>
+          <div class="tuner-grid">
+            <div class="tune-move">
+              <span class="tune-label">Move</span>
+              <label class="hint">by <select id="tuneStep" aria-label="How far each tap moves it"><option value="5">5 mm</option><option value="1" selected>1 mm</option><option value="0.1">0.1 mm</option></select></label>
+              <div class="tune-pad">
+                <button class="btn ghost small" data-move="x,-1" title="Move left">⬅ Left</button>
+                <button class="btn ghost small" data-move="x,1" title="Move right">Right ➡</button>
+                <button class="btn ghost small" data-move="y,1" title="Move toward the back">⬆ Back</button>
+                <button class="btn ghost small" data-move="y,-1" title="Move toward the front">Front ⬇</button>
+                <button class="btn ghost small" data-move="z,1" title="Move up">⤒ Up</button>
+                <button class="btn ghost small" data-move="z,-1" title="Move down">⤓ Down</button>
+              </div>
+            </div>
+            <div class="tune-sliders">
+              <label id="tuneWideRow">↔️ Wide <output id="tuneWideOut"></output><input type="range" id="tuneWide" min="1" max="150" step="0.5"></label>
+              <label id="tuneDeepRow">↕️ Deep <output id="tuneDeepOut"></output><input type="range" id="tuneDeep" min="1" max="150" step="0.5"></label>
+              <label id="tuneTallRow">⬆️ Tall <output id="tuneTallOut"></output><input type="range" id="tuneTall" min="1" max="150" step="0.5"></label>
+              <label>🔄 Spin <output id="tuneSpinOut"></output><input type="range" id="tuneSpin" min="-180" max="180" step="1"></label>
+              <label>↪️ Tip <output id="tuneTipOut"></output><input type="range" id="tuneTip" min="-180" max="180" step="1"></label>
+              <label>🌀 Roll <output id="tuneRollOut"></output><input type="range" id="tuneRoll" min="-180" max="180" step="1"></label>
+            </div>
+          </div>
+          <div class="addbar">
+            <button class="btn ghost small" id="tuneOp">✂️ Make it a cut</button>
+            <button class="btn ghost small" id="tuneCopy">⧉ Copy it</button>
+            <button class="btn ghost small" id="tuneDelete">🗑 Delete it</button>
+          </div>
+        </div>
+        <div id="hollowRow" class="hollow-row hidden">
+          <label>🥛 Wall thickness <output id="wallValue"></output>
+            <input type="range" id="wallThick" min="0.8" max="6" step="0.2" value="2"></label>
+          <p class="hint">For hollow things (mugs, cups, pots, holders): thin walls print faster, thick walls are stronger. 1.2 mm or more is safest. The floor gets the same thickness.</p>
+        </div>
+        <details id="shapeBox">
+          <summary>Show the <span id="shapeCount">0 shapes</span></summary>
+          <input type="search" id="shapeSearch" class="shape-search" placeholder="🔎 Find a shape: left ear, top, cut, ball, #4…" aria-label="Find a shape">
+          <p id="shapeFound" class="hint"></p>
+          <div id="shapeList"></div>
+        </details>
       </section>
       <section class="card tab-panel hidden" data-panel="settings">
         <h2><span class="step">⚙️</span> Size and extras</h2>
@@ -355,7 +393,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-10.8";
+    const PF_VERSION = "2026-12-11.1";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -592,6 +630,7 @@
       });
       filterShapes();
       showHollowRow();
+      fillTuner();
     }
 
     // 🥛 HOLLOW TOGGLE: a "hollow pair" is a Cut cylinder sitting inside an Add cylinder with the
@@ -711,13 +750,112 @@
     }
     el("mirrorAllBtn").addEventListener("click", mirrorLeftToRight);
 
+    // 🎚️ FINE TUNER: works on whichever shape is picked (tuneIndex), for a model from a wish or from scratch
+    let tuneIndex = -1;
+    const TUNE_SIZES = [["tuneWide", 0], ["tuneDeep", 1], ["tuneTall", 2]];
+    const TUNE_TURNS = [["tuneSpin", "turn"], ["tuneTip", "tip"], ["tuneRoll", "roll"]];
+    function tuneShape() { return shapes[tuneIndex] || null; }
+    function fillTuner() {
+      const pick = el("tunePick");
+      pick.textContent = "";
+      if (tuneIndex >= shapes.length) tuneIndex = shapes.length - 1;
+      if (tuneIndex < 0 && shapes.length) tuneIndex = 0;
+      const where = shapePlaces();
+      shapes.forEach(function (sh, i) { pick.append(new Option("#" + (i + 1) + " " + KIND_NAMES[sh.kind] + (sh.op === "cut" ? " (cut)" : "") + " · " + (sh.name || where[i]), String(i))); });
+      const sh = tuneShape();
+      el("tuner").classList.toggle("empty", !sh);
+      if (!sh) { el("tunerHint").textContent = "No shapes yet: add one with the + buttons above."; return; }
+      pick.value = String(tuneIndex);
+      el("tunerHint").textContent = "Tuning #" + (tuneIndex + 1) + " " + KIND_NAMES[sh.kind] + ". Tap another part of the 3D model to tune that one instead.";
+      const rod = sh.kind === "rod", ring = sh.kind === "ring";
+      el("tuneWideRow").firstChild.textContent = rod ? "🦴 Thick (start) " : ring ? "⭕ Across " : "↔️ Wide ";
+      el("tuneDeepRow").firstChild.textContent = rod ? "🦴 Thick (end) " : "↕️ Deep ";
+      el("tuneDeepRow").classList.toggle("hidden", ring);
+      el("tuneTallRow").firstChild.textContent = ring ? "⭕ Thick " : "⬆️ Tall ";
+      el("tuneTallRow").classList.toggle("hidden", rod);
+      for (const [id, i] of TUNE_SIZES) {
+        const v = Math.round(Number(sh.size[i]) * 10) / 10;
+        el(id).max = String(Math.max(150, Math.ceil(v)));
+        el(id).value = String(v);
+        el(id + "Out").textContent = v + " mm";
+      }
+      for (const [id, key] of TUNE_TURNS) { el(id).value = String(Number(sh[key]) || 0); el(id + "Out").textContent = (Number(sh[key]) || 0) + "°"; }
+      el("tuneOp").textContent = sh.op === "cut" ? "➕ Make it stick on (add)" : "✂️ Make it a cut";
+    }
+    function tuned() { drawShapeList(); rebuildSoon(150); }
+    function pickTune(i) { tuneIndex = i; fillTuner(); }
+    el("tunePick").addEventListener("change", function () { pickTune(Number(el("tunePick").value)); });
+    for (const b of document.querySelectorAll("[data-move]")) {
+      b.addEventListener("click", function () {
+        const sh = tuneShape();
+        if (!sh) return;
+        const [axis, dir] = b.dataset.move.split(",");
+        const i = { x: 0, y: 1, z: 2 }[axis], step = Number(el("tuneStep").value) * Number(dir);
+        sh.at[i] = Math.round((sh.at[i] + step) * 10) / 10;
+        if (sh.to) sh.to[i] = Math.round((sh.to[i] + step) * 10) / 10;   // a rod moves both ends
+        tuned();
+      });
+    }
+    for (const [id, i] of TUNE_SIZES) {
+      el(id).addEventListener("input", function () {
+        const sh = tuneShape();
+        if (!sh) return;
+        const v = Number(el(id).value);
+        sh.size[i] = v;
+        if (sh.kind === "ring" && i === 0) sh.size[1] = v;   // a ring is round: across both ways
+        el(id + "Out").textContent = v + " mm";
+        tuned();
+      });
+    }
+    for (const [id, key] of TUNE_TURNS) {
+      el(id).addEventListener("input", function () {
+        const sh = tuneShape();
+        if (!sh) return;
+        const v = Number(el(id).value);
+        if (v) sh[key] = v; else delete sh[key];
+        el(id + "Out").textContent = v + "°";
+        tuned();
+      });
+    }
+    el("tuneOp").addEventListener("click", function () { const sh = tuneShape(); if (!sh) return; sh.op = sh.op === "cut" ? "add" : "cut"; tuned(); });
+    el("tuneCopy").addEventListener("click", function () {
+      const sh = tuneShape();
+      if (!sh) return;
+      const copy = JSON.parse(JSON.stringify(sh));
+      copy.at[0] += 5;
+      if (copy.to) copy.to[0] += 5;
+      if (copy.name) copy.name = (copy.name + " copy").slice(0, 30);
+      shapes.push(copy);
+      tuneIndex = shapes.length - 1;
+      tuned();
+    });
+    el("tuneDelete").addEventListener("click", function () {
+      if (!tuneShape()) return;
+      shapes.splice(tuneIndex, 1);
+      tuneIndex = Math.min(tuneIndex, shapes.length - 1);
+      tuned();
+    });
+    // 🆕 START FROM SCRATCH: an empty table with one ball to build from (↩ Undo brings the old model back)
+    el("scratchBtn").addEventListener("click", function () {
+      if (shapes.length > 1 && !confirm("Clear this model and start from scratch? (↩ Undo brings it back.)")) return;
+      for (const id of ["tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque", "puff"]) if (el(id)) el(id).checked = false;
+      shapes = [forgeShape("ball", [0, 0, 10], [20, 20, 20])];
+      tuneIndex = 0;
+      wishName = "my-model";
+      el("wish").value = "";
+      el("wishNote").textContent = "🆕 A fresh start: one ball. Add shapes with the + buttons, then fine-tune each one with the 🎚️ fine tuner.";
+      el("wishNote").classList.add("good");
+      showTab("shapes");
+      tuned();
+    });
+
     function addShape(kind) {
       const top = shapes.reduce(function (m, s) { return Math.max(m, s.at[2]); }, 0);
       const s = kind === "rod" ? fRod([0, 0, top], [0, 0, top + 12], 4) :
         kind === "ring" ? fRing(0, 0, top + 5, 16, 3) :
         forgeShape(kind, [0, 0, top + 5], [10, 10, 10]);
       shapes.push(s);
-      el("shapeBox").open = true;
+      tuneIndex = shapes.length - 1;   // the new shape is ready in the fine tuner
       drawShapeList();
       rebuildSoon();
     }
@@ -1243,7 +1381,7 @@
       if (best < 0) return;
       if (bestD > 3) { el("forgeStatus").textContent = "🔎 That's the stand or an extra (not a shape)"; return; }
       el("shapeSearch").value = "";
-      el("shapeBox").open = true;
+      tuneIndex = best;   // 🎚️ ready in the fine tuner
       showTab("shapes");
       drawShapeList();
       const row = el("shapeList").children[best];

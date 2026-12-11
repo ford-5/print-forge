@@ -95,3 +95,7 @@ Claude's top picks to build first: **#3 My creations shelf**, **#11 Keychain but
 71. 🔨 **Photo to cutter**: pick a photo of your pet and get its outline as a cookie cutter (already works; add a guided button and tips).
 72. 🔨 **Drawing layers**: draw in two colors to get a raised part on top of a base (two heights from one drawing).
 73. 🏗️ **Print queue**: a list of the things you want to print next, with total time and plastic. ✅ BUILT
+
+## Added 2026-12-11 (the user's idea)
+74. ✅ BUILT · ⭐🔨 **Build from scratch + fine tuner**: a "🆕 Start from scratch" button that clears everything to an empty table, then you add basic shapes (ball, box, cylinder, cone, rod, ring). Tap a shape in the 3D view to pick it, and a **fine tuner** panel appears: arrow buttons to nudge it 1 mm (or 0.1 mm) at a time, sliders for width / depth / height, a turn dial, and "make it a cut". (Today you can already add shapes and type their numbers in the 🔧 Shapes tab; this makes it hands-on instead of typing.)
+
