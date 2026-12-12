@@ -400,6 +400,28 @@
         <div id="queue" class="queue"></div>
         <button class="btn ghost small hidden" id="queueClear">🧹 Clear the printed ones</button>
       </section>
+      <!-- ===== 📒 print log (the Print Tracker idea from App Master Apps): everything you've printed, with a photo and notes ===== -->
+      <section class="card">
+        <h2><span class="step">📒</span> My print log</h2>
+        <p class="hint">Everything you've printed, with how it went. Ticking a print in the queue adds it here by itself.</p>
+        <p id="logStats" class="info"></p>
+        <details id="logAddBox" class="draw-box">
+          <summary>➕ Log a print</summary>
+          <div class="addbar">
+            <input type="text" id="logName" maxlength="60" placeholder="What did you print?" aria-label="What you printed" class="shape-search" style="margin: 0;">
+            <select id="logHow" aria-label="How it went"><option value="great">✅ Came out great</option><option value="ok">😐 Okay</option><option value="fail">❌ Failed</option></select>
+            <input type="text" id="logColor" maxlength="30" placeholder="Color / plastic, e.g. red PLA" aria-label="Color and plastic" class="shape-search" style="margin: 0; max-width: 190px;">
+          </div>
+          <div class="addbar">
+            <span class="hint">Stars</span><span id="logStars" class="log-stars"></span>
+            <label class="btn ghost small">📷 Add a photo<input type="file" id="logPhoto" accept="image/*" class="hidden"></label>
+            <span id="logPhotoNote" class="hint"></span>
+          </div>
+          <textarea id="logNotes" maxlength="300" rows="2" placeholder="Notes: settings, what you'd change next time…" aria-label="Notes" style="width: 100%; box-sizing: border-box;"></textarea>
+          <button class="btn small" id="logSaveBtn">📒 Save to my log</button>
+        </details>
+        <div id="printLog" class="print-log"></div>
+      </section>
       </div>
       <!-- ===== help ===== -->
       <section class="card tips tab-panel hidden" data-panel="print">
@@ -440,7 +462,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-12.3";
+    const PF_VERSION = "2026-12-12.4";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -1293,7 +1315,12 @@
         const tick = document.createElement("input");
         tick.type = "checkbox"; tick.checked = Boolean(item.done); tick.title = "Printed";
         tick.setAttribute("aria-label", "Printed: " + item.name);
-        tick.addEventListener("change", function () { const all = loadQueue(); if (all[index]) { all[index].done = tick.checked; storeQueue(all); renderQueue(); } });
+        tick.addEventListener("change", function () {
+          const all = loadQueue();
+          if (!all[index]) return;
+          all[index].done = tick.checked; storeQueue(all); renderQueue();
+          if (tick.checked) addToLog({ name: all[index].name, how: "great", grams: all[index].grams, notes: "", fromQueue: true });   // printed: into the log, rate it there
+        });
         const name = document.createElement("button");
         name.className = "queue-name"; name.textContent = (index + 1) + ". " + item.name;
         name.title = "Open it again";
@@ -1311,6 +1338,92 @@
       });
       el("queueClear").classList.toggle("hidden", !list.some(function (item) { return item.done; }));
     }
+
+    // 📒 PRINT LOG: a list of finished prints (newest first), each with how it went, stars, notes and a small photo
+    const LOG_HOW = { great: "✅", ok: "😐", fail: "❌" };
+    let logStarsNow = 0, logPhotoNow = "";
+    function loadLog() { try { const list = JSON.parse(localStorage.getItem("printForgeLog") || "[]"); return Array.isArray(list) ? list : []; } catch (error) { return []; } }
+    function storeLog(list) {
+      // photos are small, but a browser only holds so much: drop the oldest photos first if it's full
+      for (let tries = 0; tries < 50; tries++) {
+        try { localStorage.setItem("printForgeLog", JSON.stringify(list.slice(0, 80))); return true; }
+        catch (error) { const old = list.slice().reverse().find(function (e) { return e.photo; }); if (!old) return false; old.photo = ""; }
+      }
+      return false;
+    }
+    function addToLog(entry) {
+      const list = loadLog();
+      list.unshift({ id: "l" + Date.now().toString(36) + Math.floor(Math.random() * 1000), when: new Date().toLocaleDateString(), name: String(entry.name || "A print").slice(0, 60), how: LOG_HOW[entry.how] ? entry.how : "great",
+                     stars: Math.max(0, Math.min(5, Number(entry.stars) || 0)), color: String(entry.color || "").slice(0, 30), notes: String(entry.notes || "").slice(0, 300),
+                     grams: Number(entry.grams) || 0, photo: entry.photo || "" });
+      const ok = storeLog(list);
+      renderLog();
+      if (entry.fromQueue) { el("shelfNote").textContent = "📒 \"" + entry.name + "\" went into your print log. Give it some stars there!"; el("shelfNote").classList.add("good"); }
+      return ok;
+    }
+    function drawLogStars() {
+      const box = el("logStars"); box.textContent = "";
+      for (let n = 1; n <= 5; n++) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "star-btn"; b.textContent = n <= logStarsNow ? "⭐" : "☆";
+        b.setAttribute("aria-label", n + " star" + (n > 1 ? "s" : ""));
+        b.addEventListener("click", function () { logStarsNow = logStarsNow === n ? 0 : n; drawLogStars(); });
+        box.append(b);
+      }
+    }
+    function renderLog() {
+      const list = loadLog(), box = el("printLog");
+      box.textContent = "";
+      const done = list.filter(function (e) { return e.how !== "fail"; }).length;
+      const grams = list.reduce(function (sum, e) { return sum + (e.grams || 0); }, 0);
+      el("logStats").textContent = list.length ? "🖨️ " + list.length + " print" + (list.length > 1 ? "s" : "") + " · " + Math.round(done / list.length * 100) + "% came out" + (grams ? " · about " + grams + " g of plastic used" : "") : "Nothing printed yet: your first print will show up here.";
+      for (const entry of list) {
+        const row = document.createElement("div"); row.className = "log-row";
+        if (entry.photo) { const img = document.createElement("img"); img.src = entry.photo; img.alt = entry.name; img.className = "log-photo"; row.append(img); }
+        const text = document.createElement("div"); text.className = "log-text";
+        const head = document.createElement("strong"); head.textContent = LOG_HOW[entry.how] + " " + entry.name;
+        const meta = document.createElement("span"); meta.className = "hint";
+        meta.textContent = " " + entry.when + (entry.color ? " · " + entry.color : "") + (entry.grams ? " · " + entry.grams + " g" : "");
+        text.append(head, meta);
+        const stars = document.createElement("div"); stars.className = "log-stars";
+        for (let n = 1; n <= 5; n++) {
+          const b = document.createElement("button"); b.type = "button"; b.className = "star-btn"; b.textContent = n <= entry.stars ? "⭐" : "☆";
+          b.setAttribute("aria-label", "Give " + n + " star" + (n > 1 ? "s" : ""));
+          b.addEventListener("click", function () { const all = loadLog(); const e = all.find(function (x) { return x.id === entry.id; }); if (e) { e.stars = e.stars === n ? 0 : n; storeLog(all); renderLog(); } });
+          stars.append(b);
+        }
+        text.append(stars);
+        if (entry.notes) { const notes = document.createElement("p"); notes.className = "hint"; notes.textContent = entry.notes; text.append(notes); }
+        const remove = document.createElement("button"); remove.className = "btn ghost small"; remove.textContent = "✕"; remove.title = "Take it out of the log";
+        remove.addEventListener("click", function () { if (!confirm("Take \"" + entry.name + "\" out of your print log?")) return; storeLog(loadLog().filter(function (x) { return x.id !== entry.id; })); renderLog(); });
+        row.append(text, remove);
+        box.append(row);
+      }
+    }
+    // a photo is shrunk to a small picture first, so lots of them fit in the browser
+    el("logPhoto").addEventListener("change", function () {
+      const file = this.files && this.files[0];
+      if (!file) return;
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        const scale = Math.min(1, 240 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        logPhotoNow = c.toDataURL("image/jpeg", 0.7); URL.revokeObjectURL(url);
+        el("logPhotoNote").textContent = "📷 Photo added";
+      };
+      img.onerror = function () { el("logPhotoNote").textContent = "That picture didn't open. Try another one."; };
+      img.src = url;
+    });
+    el("logAddBox").addEventListener("toggle", function () { if (this.open && !el("logName").value) el("logName").value = (el("wish").value || wishName || "").trim().slice(0, 60); });
+    el("logSaveBtn").addEventListener("click", function () {
+      const name = el("logName").value.trim();
+      if (!name) { el("logName").focus(); return; }
+      const ok = addToLog({ name: name, how: el("logHow").value, stars: logStarsNow, color: el("logColor").value.trim(), notes: el("logNotes").value.trim(), photo: logPhotoNow,
+                            grams: name === (el("wish").value || wishName || "").trim() && lastGuess ? lastGuess.grams : 0 });
+      el("logPhotoNote").textContent = ok ? "📒 Saved to your log!" : "⚠️ This browser is full or won't let the page save.";
+      el("logName").value = ""; el("logNotes").value = ""; el("logHow").value = "great"; el("logPhoto").value = ""; logPhotoNow = ""; logStarsNow = 0; drawLogStars();
+    });
+    drawLogStars();
 
     let lastDrawMs = 0;
     let coinTris = [];
@@ -1640,6 +1753,7 @@
     el("queueAddBtn").addEventListener("click", addToQueue);
     el("queueClear").addEventListener("click", function () { storeQueue(loadQueue().filter(function (item) { return !item.done; })); renderQueue(); });
     renderQueue();
+    renderLog();
 
     // ✅ PRINT CHECKLIST: the steps from file to finished print (ticks kept in this browser)
     const PRINT_STEPS = [

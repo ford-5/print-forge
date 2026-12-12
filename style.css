@@ -441,3 +441,12 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
 .tune-sliders output { order: 2; text-align: right; font-variant-numeric: tabular-nums; }
 .tune-sliders input { order: 1; width: 100%; }
 @media (max-width: 600px) { .tuner-grid { grid-template-columns: 1fr; } }
+
+/* 📒 print log */
+.print-log { display: grid; gap: 8px; margin-top: 8px; }
+.log-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 10px; background: rgba(127,127,127,0.08); }
+.log-photo { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; flex: none; }
+.log-text { flex: 1; min-width: 0; }
+.log-text p { margin: 4px 0 0; }
+.log-stars { display: inline-flex; gap: 0; }
+.star-btn { border: none; background: none; cursor: pointer; font-size: 1.1rem; padding: 0 1px; line-height: 1; }
