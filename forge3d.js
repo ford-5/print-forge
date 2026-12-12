@@ -1766,6 +1766,62 @@ function forgeGameCoin(words, options) {
   return forgeDropSpecks(forgeSurfaceNets(values, n, n, nz, origin, cell));
 }
 
+// 👾 PIXEL ART (moved in from App Master Apps): every colored square of a pixel drawing stands up 1.2 mm
+// from a 2 mm plate that covers the drawing (plus a one-square border), with an optional keychain loop on top.
+// Built as columns with walls in the same two layers everywhere, so the mesh is sealed.
+function forgePixelArt(grid, size, options) {
+  const mm = Math.max(1.5, Math.min(6, Number(options && options.mm) || 3)), base = 2, raise = 1.2;
+  let x0 = size, y0 = size, x1 = -1, y1 = -1;
+  grid.forEach(function (c, i) { if (c) { const x = i % size, y = Math.floor(i / size); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } });
+  if (x1 < 0) return [];
+  // the height grid: 1 = plate, 2 = raised square; one square of plate all around, and the loop on top
+  const loop = Boolean(options && options.loop);
+  const W = x1 - x0 + 3, H = y1 - y0 + 3 + (loop ? 4 : 0);
+  const h = new Uint8Array(W * H);
+  for (let j = 0; j < y1 - y0 + 3; j++) for (let i = 0; i < W; i++) h[j * W + i] = 1;
+  grid.forEach(function (c, k) { if (!c) return; const x = k % size - x0 + 1, y = Math.floor(k / size) - y0 + 1; h[y * W + x] = 2; });
+  if (loop) {
+    // a ring of plate 3 squares wide with a 1-square hole, sticking out of the top edge (the top is the LAST rows)
+    const mid = Math.floor(W / 2), top = y1 - y0 + 3;
+    for (let j = top; j < top + 4; j++) for (let i = mid - 2; i <= mid + 2; i++) if (i >= 0 && i < W) h[j * W + i] = 1;
+    for (let j = top + 1; j < top + 3; j++) for (let i = mid - 1; i <= mid; i++) if (i >= 0 && i < W) h[j * W + i] = 0;
+  }
+  for (let pass = 0; pass < 2; pass++) for (const L of [1, 2]) for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
+    const a = j * W + i, b = a + 1, c = a + W, d = c + 1;
+    if (h[a] >= L && h[d] >= L && h[b] < L && h[c] < L) h[b] = Math.max(h[b], L);
+    else if (h[b] >= L && h[c] >= L && h[a] < L && h[d] < L) h[a] = Math.max(h[a], L);
+  }
+  const z = function (v) { return v === 2 ? base + raise : v === 1 ? base : 0; };
+  // row 0 of the drawing is its TOP, so it goes at the back (largest y); the loop rows go above it
+  const flipY = function (j) { return loop && j >= y1 - y0 + 3 ? j : (y1 - y0 + 2) - j; };
+  const P = function (i, j, zz) { return [i * mm, j * mm, zz]; };
+  const at = function (i, j) { return i < 0 || j < 0 || i >= W || j >= H ? 0 : h[j * W + i]; };
+  // put the drawing rows the right way up: build a second grid g where row index = distance from the front
+  const g = new Uint8Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) g[flipY(j) * W + i] = h[j * W + i];
+  const gat = function (i, j) { return i < 0 || j < 0 || i >= W || j >= H ? 0 : g[j * W + i]; };
+  const tris = [];
+  const quad = function (a, b, c, d) { tris.push([a, b, c], [a, c, d]); };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const v = g[j * W + i]; if (!v) continue;
+    const top = z(v);
+    quad(P(i, j, top), P(i + 1, j, top), P(i + 1, j + 1, top), P(i, j + 1, top));
+    quad(P(i, j, 0), P(i, j + 1, 0), P(i + 1, j + 1, 0), P(i + 1, j, 0));
+    // each wall goes from a to b so that it faces outward (toward the lower neighbor)
+    const sides = [[i - 1, j, P(i, j + 1, 0), P(i, j, 0)], [i + 1, j, P(i + 1, j, 0), P(i + 1, j + 1, 0)], [i, j - 1, P(i, j, 0), P(i + 1, j, 0)], [i, j + 1, P(i + 1, j + 1, 0), P(i, j + 1, 0)]];
+    for (const [ni, nj, a, b] of sides) {
+      const low = z(gat(ni, nj));
+      if (low >= top) continue;
+      for (const [z0, z1] of [[0, base], [base, base + raise]]) {
+        if (z0 < low || z1 > top) continue;
+        quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]);
+      }
+    }
+  }
+  void at;
+  return tris;
+}
+
 // 🏅 MEDAL MAKER (moved in from App Master Apps): a flat medal with raised words, an edge and a ribbon hole.
 // The medal is drawn on a small canvas twice: once for WHERE the medal is (the plate), once for what stands up
 // (edge + words). Each square of that drawing becomes a column, with walls built in the same two layers everywhere
@@ -1821,7 +1877,7 @@ function forgeMedal(options) {
     const top = z(v);
     quad(P(i, j, top), P(i, j + 1, top), P(i + 1, j + 1, top), P(i + 1, j, top));
     quad(P(i, j, 0), P(i + 1, j, 0), P(i + 1, j + 1, 0), P(i, j + 1, 0));
-    const sides = [[i - 1, j, P(i, j + 1, 0), P(i, j, 0)], [i + 1, j, P(i + 1, j, 0), P(i + 1, j + 1, 0)], [i, j - 1, P(i, j, 0), P(i + 1, j, 0)], [i, j + 1, P(i + 1, j + 1, 0), P(i, j + 1, 0)]];
+    const sides = [[i - 1, j, P(i, j, 0), P(i, j + 1, 0)], [i + 1, j, P(i + 1, j + 1, 0), P(i + 1, j, 0)], [i, j - 1, P(i + 1, j, 0), P(i, j, 0)], [i, j + 1, P(i, j + 1, 0), P(i + 1, j + 1, 0)]];   // walls face outward (this grid runs top-down, so the order is mirrored)
     for (const [ni, nj, a, b] of sides) {
       const low = z(at(ni, nj));
       if (low >= top) continue;

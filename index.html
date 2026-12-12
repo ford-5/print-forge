@@ -180,6 +180,22 @@
           </div>
           <p class="hint">Tip: fill the carved numbers with paint or a crayon, then wipe the face clean so they stand out.</p>
         </details>
+        <details id="pixelBox" class="draw-box">
+          <summary>👾 Or make pixel art</summary>
+          <p class="hint">Tap or drag on the grid to color squares. Every colored square stands up from a little plate: a magnet, or a keychain with the 🔑 loop.</p>
+          <canvas id="pixelPad" width="320" height="320" aria-label="Pixel grid" style="width: 100%; max-width: 320px; aspect-ratio: 1; touch-action: none; cursor: crosshair; border-radius: 8px; display: block; background: #fff;"></canvas>
+          <div class="addbar">
+            <span id="pixelColors" class="addbar" style="margin: 0;"></span>
+            <button class="btn ghost small" id="pixelErase" type="button">🧽 Eraser</button>
+            <button class="btn ghost small" id="pixelClear" type="button">🗑 Clear</button>
+          </div>
+          <div class="addbar">
+            <label class="hint">Each square <select id="pixelMm"><option value="2">2 mm</option><option value="3" selected>3 mm</option><option value="4">4 mm</option></select></label>
+            <label class="check"><input type="checkbox" id="pixelLoop"> 🔑 Keychain loop</label>
+            <button class="btn small" id="pixelBtn">👾 Make it 3D</button>
+            <label class="check"><input type="checkbox" id="pixelOn"> Pixel maker on</label>
+          </div>
+        </details>
         <details id="medalBox" class="draw-box">
           <summary>🏅 Or make a medal</summary>
           <p class="hint">A medal for something you did: a game you won, a goal you reached, a quiz you aced. The words stand up from the medal, with a hole for a ribbon. Prints flat, no supports.</p>
@@ -424,7 +440,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-12.2";
+    const PF_VERSION = "2026-12-12.3";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -869,7 +885,7 @@
     // 🆕 START FROM SCRATCH: an empty table with one ball to build from (↩ Undo brings the old model back)
     el("scratchBtn").addEventListener("click", function () {
       if (shapes.length > 1 && !confirm("Clear this model and start from scratch? (↩ Undo brings it back.)")) return;
-      for (const id of ["medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque", "puff"]) if (el(id)) el(id).checked = false;
+      for (const id of ["pixelOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque", "puff"]) if (el(id)) el(id).checked = false;
       shapes = [forgeShape("ball", [0, 0, 10], [20, 20, 20])];
       tuneIndex = 0;
       wishName = "my-model";
@@ -1110,7 +1126,11 @@
       rememberShapes();
       let result;
       try {
-        if (el("medalOn").checked) {
+        if (el("pixelOn").checked) {
+          const started = Date.now();
+          result = { tris: forgePixelArt(pixelGrid, PIXEL_SIZE, { mm: Number(el("pixelMm").value), loop: el("pixelLoop").checked }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("medalOn").checked) {
           const started = Date.now();
           result = { tris: forgeMedal({ shape: el("medalShape").value, size: Number(el("medalSize").value), line1: el("medalTop").value, line2: el("medalMid").value,
                                         line3: el("medalBottom").value, ribbon: el("medalRibbon").checked, rim: el("medalRim").checked }), seconds: 0 };
@@ -1304,7 +1324,7 @@
     // 🔀 BEFORE / AFTER: build the same shapes again WITHOUT the photos, then spin both side by side
     let compareFrame = 0;
     function showCompareButton() {
-      const makers = ["medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id) && el(id).checked; });
+      const makers = ["pixelOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id) && el(id).checked; });
       el("compareBtn").classList.toggle("hidden", !(photos.front || photos.side) || makers || !model.length);
     }
     function openCompare() {
@@ -1943,6 +1963,7 @@
       el("puzzleOn").checked = false;
       el("tileOn").checked = false;
       el("medalOn").checked = false;
+      el("pixelOn").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
       wishName = "coin-" + (el("mintText").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
@@ -1959,6 +1980,7 @@
       el("puzzleOn").checked = false;
       el("tileOn").checked = false;
       el("medalOn").checked = false;
+      el("pixelOn").checked = false;
       el("mint").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
@@ -1970,7 +1992,49 @@
     }
     el("clipBtn").addEventListener("click", makeClip);
     // 🎲 the dice maker
-    const MAKER_SWITCHES = ["medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    const MAKER_SWITCHES = ["pixelOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    // 👾 the pixel art maker: a 16 × 16 grid (kept in this browser), any colored square stands up
+    const PIXEL_SIZE = 16, PIXEL_COLORS = ["#1d1640", "#e0457b", "#ff9a3d", "#ffd36b", "#7cdf5a", "#13a88f", "#3ea8ff", "#a35dff"];
+    let pixelGrid = new Array(PIXEL_SIZE * PIXEL_SIZE).fill(""), pixelColor = PIXEL_COLORS[1], pixelErasing = false, pixelDown = false;
+    try { const saved = JSON.parse(localStorage.getItem("printForgePixels") || "null"); if (Array.isArray(saved) && saved.length === pixelGrid.length) pixelGrid = saved; } catch (error) { /* fresh grid */ }
+    if (!pixelGrid.some(Boolean)) [[5,3],[6,3],[9,3],[10,3],[4,4],[5,4],[6,4],[7,4],[8,4],[9,4],[10,4],[11,4],[4,5],[5,5],[6,5],[7,5],[8,5],[9,5],[10,5],[11,5],[5,6],[6,6],[7,6],[8,6],[9,6],[10,6],[6,7],[7,7],[8,7],[9,7],[7,8],[8,8]].forEach(function (p) { pixelGrid[(p[1] + 2) * PIXEL_SIZE + p[0]] = "#e0457b"; });   // a starter heart
+    function drawPixels() {
+      const c = el("pixelPad"), ctx = c.getContext("2d"), cell = c.width / PIXEL_SIZE;
+      for (let i = 0; i < pixelGrid.length; i++) {
+        const x = i % PIXEL_SIZE, y = Math.floor(i / PIXEL_SIZE);
+        ctx.fillStyle = pixelGrid[i] || ((x + y) % 2 ? "#f1eef8" : "#ffffff");
+        ctx.fillRect(x * cell, y * cell, cell, cell);
+      }
+      try { localStorage.setItem("printForgePixels", JSON.stringify(pixelGrid)); } catch (error) { /* fine */ }
+    }
+    function pixelAt(e) {
+      const box = el("pixelPad").getBoundingClientRect();
+      const x = Math.floor((e.clientX - box.left) / box.width * PIXEL_SIZE), y = Math.floor((e.clientY - box.top) / box.height * PIXEL_SIZE);
+      if (x < 0 || y < 0 || x >= PIXEL_SIZE || y >= PIXEL_SIZE) return;
+      pixelGrid[y * PIXEL_SIZE + x] = pixelErasing ? "" : pixelColor;
+      drawPixels();
+    }
+    el("pixelPad").addEventListener("pointerdown", function (e) { pixelDown = true; el("pixelPad").setPointerCapture(e.pointerId); pixelAt(e); });
+    el("pixelPad").addEventListener("pointermove", function (e) { if (pixelDown) pixelAt(e); });
+    el("pixelPad").addEventListener("pointerup", function () { pixelDown = false; if (el("pixelOn").checked) rebuildSoon(); });
+    for (const c of PIXEL_COLORS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.title = "Color"; b.style.cssText = "width: 28px; height: 28px; border-radius: 7px; border: 2px solid var(--line); cursor: pointer; background:" + c;
+      b.addEventListener("click", function () { pixelColor = c; pixelErasing = false; el("pixelErase").classList.remove("on"); for (const o of el("pixelColors").children) o.style.outline = o === b ? "3px solid var(--orange)" : ""; });
+      el("pixelColors").append(b);
+    }
+    el("pixelErase").addEventListener("click", function () { pixelErasing = !pixelErasing; el("pixelErase").textContent = pixelErasing ? "✏️ Draw" : "🧽 Eraser"; });
+    el("pixelClear").addEventListener("click", function () { pixelGrid = new Array(PIXEL_SIZE * PIXEL_SIZE).fill(""); drawPixels(); if (el("pixelOn").checked) rebuildSoon(0); });
+    el("pixelBtn").addEventListener("click", function () {
+      if (!pixelGrid.some(Boolean)) { el("wishNote").textContent = "👾 Color some squares first!"; return; }
+      for (const id of MAKER_SWITCHES) el(id).checked = id === "pixelOn";
+      wishName = "pixel-art" + (el("pixelLoop").checked ? "-keychain" : "-magnet");
+      el("wishNote").textContent = "👾 Made your pixel art 3D. Keep drawing and it updates. Untick \"Pixel maker on\" to go back to models.";
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    });
+    for (const id of ["pixelOn", "pixelMm", "pixelLoop"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    drawPixels();
     // 🏅 the medal maker
     el("medalBtn").addEventListener("click", function () {
       for (const id of MAKER_SWITCHES) el(id).checked = id === "medalOn";
@@ -2009,7 +2073,7 @@
     // 🔖 the stamp maker
     el("stampBtn").addEventListener("click", function () {
       el("stampOn").checked = true;
-      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn", "tileOn", "medalOn"]) el(id).checked = false;
+      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn", "tileOn", "medalOn", "pixelOn"]) el(id).checked = false;
       const words = el("stampText").value.trim() || "HI";
       wishName = "stamp-" + (words.toLowerCase().replace(/[^a-z0-9]+/g, "") || "hi");
       el("wishNote").textContent = "🔖 Made a stamp that says \"" + words + "\" (flipped, so it prints the right way). Untick \"Stamp maker on\" to go back to models.";
