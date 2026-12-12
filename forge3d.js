@@ -1822,6 +1822,75 @@ function forgePixelArt(grid, size, options) {
   return tris;
 }
 
+// 📐 A HEIGHT MAP ON STRIPS OF ANY WIDTH: xs and ys are where the strips start and end (in mm), and
+// heights[j * (xs.length - 1) + i] is how tall the block over strip i, j is (0 = nothing there).
+// Walls are cut at every height that's used anywhere, so neighbouring walls always meet edge to edge
+// (that keeps the shape sealed, which slicers need).
+function forgeStripField(xs, ys, heights, shiftX) {
+  const nx = xs.length - 1, ny = ys.length - 1, dx = shiftX || 0;
+  const levels = Array.from(new Set([0].concat(Array.from(heights)))).sort(function (a, b) { return a - b; });
+  const P = function (i, j, z) { return [xs[i] + dx, ys[j], z]; };
+  const at = function (i, j) { return i < 0 || j < 0 || i >= nx || j >= ny ? 0 : heights[j * nx + i]; };
+  const tris = [];
+  const quad = function (a, b, c, d) { tris.push([a, b, c], [a, c, d]); };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const top = at(i, j); if (!top) continue;
+    quad(P(i, j, top), P(i + 1, j, top), P(i + 1, j + 1, top), P(i, j + 1, top));
+    quad(P(i, j, 0), P(i, j + 1, 0), P(i + 1, j + 1, 0), P(i + 1, j, 0));
+    const sides = [[i - 1, j, P(i, j + 1, 0), P(i, j, 0)], [i + 1, j, P(i + 1, j, 0), P(i + 1, j + 1, 0)], [i, j - 1, P(i, j, 0), P(i + 1, j, 0)], [i, j + 1, P(i + 1, j + 1, 0), P(i, j + 1, 0)]];
+    for (const [ni, nj, a, b] of sides) {
+      const low = at(ni, nj);
+      if (low >= top) continue;
+      for (let k = 0; k < levels.length - 1; k++) {
+        const z0 = levels[k], z1 = levels[k + 1];
+        if (z0 < low || z1 > top) continue;
+        quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]);
+      }
+    }
+  }
+  return tris;
+}
+
+// 🗃️ BOX & INSERT MAKER (the idea from App Master Apps): a box with a grid of slots inside, and a lid
+// with a lip that drops inside the walls (printed upside down, next to the box).
+function forgeBox(options) {
+  const o = options || {};
+  const num = function (v, lo, hi, d) { v = Number(v); return Math.max(lo, Math.min(hi, isFinite(v) && v ? v : d)); };
+  const W = num(o.width, 20, 220, 98), D = num(o.depth, 20, 220, 48), H = num(o.height, 8, 80, 24);
+  const cols = Math.round(num(o.cols, 1, 8, 4)), rows = Math.round(num(o.rows, 1, 8, 2));
+  const wall = 2, floor = 1.6, div = 1.2;
+  const divH = floor + H * (o.lowDividers ? 0.6 : 1);
+  // strips: wall | slot | divider | slot | … | wall, with a kind for each strip
+  const strips = function (inner, count) {
+    const slot = (inner - (count - 1) * div) / count, edges = [0], kinds = [];
+    let x = 0;
+    const add = function (w, kind) { x += w; edges.push(Math.round(x * 1000) / 1000); kinds.push(kind); };
+    add(wall, "wall");
+    for (let k = 0; k < count; k++) { add(slot, "slot"); if (k < count - 1) add(div, "div"); }
+    add(wall, "wall");
+    return { edges: edges, kinds: kinds, slot: slot };
+  };
+  const sx = strips(W, cols), sy = strips(D, rows);
+  if (sx.slot < 3 || sy.slot < 3) return { tris: [], slotW: sx.slot, slotD: sy.slot };
+  const heights = [];
+  for (const ky of sy.kinds) for (const kx of sx.kinds) {
+    heights.push(kx === "wall" || ky === "wall" ? floor + H : kx === "div" || ky === "div" ? divH : floor);
+  }
+  let tris = forgeStripField(sx.edges, sy.edges, heights, 0);
+  if (o.lid) {
+    // the lid: a plate as big as the box, with a ring (the lip) that fits just inside the walls
+    const Wt = W + 2 * wall, Dt = D + 2 * wall, clear = 0.3, lip = 1.2, plate = 1.6, lipH = 4;
+    const edges = function (total) { return [0, wall + clear, wall + clear + lip, total - wall - clear - lip, total - wall - clear, total]; };
+    const lh = [];
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) {
+      const inRing = i >= 1 && i <= 3 && j >= 1 && j <= 3 && (i === 1 || i === 3 || j === 1 || j === 3);
+      lh.push(inRing ? plate + lipH : plate);
+    }
+    tris = tris.concat(forgeStripField(edges(Wt), edges(Dt), lh, Wt + 8));
+  }
+  return { tris: tris, slotW: sx.slot, slotD: sy.slot };
+}
+
 // 🏅 MEDAL MAKER (moved in from App Master Apps): a flat medal with raised words, an edge and a ribbon hole.
 // The medal is drawn on a small canvas twice: once for WHERE the medal is (the plate), once for what stands up
 // (edge + words). Each square of that drawing becomes a column, with walls built in the same two layers everywhere
