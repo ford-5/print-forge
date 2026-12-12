@@ -1766,6 +1766,74 @@ function forgeGameCoin(words, options) {
   return forgeDropSpecks(forgeSurfaceNets(values, n, n, nz, origin, cell));
 }
 
+// 🏅 MEDAL MAKER (moved in from App Master Apps): a flat medal with raised words, an edge and a ribbon hole.
+// The medal is drawn on a small canvas twice: once for WHERE the medal is (the plate), once for what stands up
+// (edge + words). Each square of that drawing becomes a column, with walls built in the same two layers everywhere
+// so the mesh is properly sealed.
+function forgeMedal(options) {
+  const shape = ["circle", "star", "shield", "hex"].includes(options && options.shape) ? options.shape : "circle";
+  const size = Math.max(30, Math.min(90, Number(options && options.size) || 50));
+  const lines = [String(options.line1 || "").toUpperCase().slice(0, 14), String(options.line2 || "").slice(0, 6), String(options.line3 || "").toUpperCase().slice(0, 16)];
+  const ribbon = options.ribbon !== false, rim = options.rim !== false;
+  const N = 160, canvas = document.createElement("canvas");
+  canvas.width = canvas.height = N;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const cx = N / 2, cy = N * 0.54, r = N * 0.4;
+  const outline = function (rr) {
+    ctx.beginPath();
+    if (shape === "circle") ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+    else if (shape === "hex") { for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } }
+    else if (shape === "star") { for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + i * Math.PI / 8, q = i % 2 ? rr * 0.84 : rr; ctx.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } }
+    else { ctx.moveTo(cx - rr * 0.85, cy - rr * 0.8); ctx.lineTo(cx + rr * 0.85, cy - rr * 0.8); ctx.quadraticCurveTo(cx + rr * 0.9, cy + rr * 0.35, cx, cy + rr); ctx.quadraticCurveTo(cx - rr * 0.9, cy + rr * 0.35, cx - rr * 0.85, cy - rr * 0.8); }
+    ctx.closePath();
+  };
+  const punch = function () { if (ribbon) { ctx.globalCompositeOperation = "destination-out"; ctx.beginPath(); ctx.arc(cx, cy - r - N * 0.02, N * 0.035, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = "source-over"; } };
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff";
+  outline(r); ctx.fill();
+  if (ribbon) { ctx.beginPath(); ctx.arc(cx, cy - r - N * 0.02, N * 0.075, 0, Math.PI * 2); ctx.fill(); }
+  punch();
+  const plate = ctx.getImageData(0, 0, N, N).data;
+  ctx.clearRect(0, 0, N, N);
+  if (rim) { ctx.lineWidth = N * 0.035; outline(r - N * 0.03); ctx.stroke(); }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const fit = function (text, maxW, big) { let q = big; do { ctx.font = "900 " + q + "px 'Avenir Next', 'Arial Black', sans-serif"; q -= 1; } while (ctx.measureText(text).width > maxW && q > 4); };
+  fit(lines[0], r * 1.35, N * 0.085); ctx.fillText(lines[0], cx, cy - r * 0.5);
+  fit(lines[1], r * 1.3, N * 0.24); ctx.fillText(lines[1], cx, cy + r * 0.02);
+  fit(lines[2], r * 1.3, N * 0.07); ctx.fillText(lines[2], cx, cy + r * 0.52);
+  punch();
+  const up = ctx.getImageData(0, 0, N, N).data;
+  const h = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) if (plate[i * 4 + 3] > 127) h[i] = up[i * 4 + 3] > 127 ? 2 : 1;
+  // squares touching only at a corner make a "pinch" slicers dislike: fill one in
+  for (let pass = 0; pass < 3; pass++) for (const L of [1, 2]) for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+    const a = j * N + i, b = a + 1, c = a + N, d = c + 1;
+    if (h[a] >= L && h[d] >= L && h[b] < L && h[c] < L) h[b] = Math.max(h[b], L);
+    else if (h[b] >= L && h[c] >= L && h[a] < L && h[d] < L) h[a] = Math.max(h[a], L);
+  }
+  const cell = size / (N * 0.8), base = 2.4, raise = 1.2;
+  const z = function (v) { return v === 2 ? base + raise : v === 1 ? base : 0; };
+  const P = function (i, j, zz) { return [(i - N / 2) * cell, (N / 2 - j) * cell, zz]; };
+  const at = function (i, j) { return i < 0 || j < 0 || i >= N || j >= N ? 0 : h[j * N + i]; };
+  const tris = [];
+  const quad = function (a, b, c, d) { tris.push([a, b, c], [a, c, d]); };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const v = h[j * N + i]; if (!v) continue;
+    const top = z(v);
+    quad(P(i, j, top), P(i, j + 1, top), P(i + 1, j + 1, top), P(i + 1, j, top));
+    quad(P(i, j, 0), P(i + 1, j, 0), P(i + 1, j + 1, 0), P(i, j + 1, 0));
+    const sides = [[i - 1, j, P(i, j + 1, 0), P(i, j, 0)], [i + 1, j, P(i + 1, j, 0), P(i + 1, j + 1, 0)], [i, j - 1, P(i, j, 0), P(i + 1, j, 0)], [i, j + 1, P(i + 1, j + 1, 0), P(i, j + 1, 0)]];
+    for (const [ni, nj, a, b] of sides) {
+      const low = z(at(ni, nj));
+      if (low >= top) continue;
+      for (const [z0, z1] of [[0, base], [base, base + raise]]) {
+        if (z0 < low || z1 > top) continue;
+        quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]);
+      }
+    }
+  }
+  return tris;
+}
+
 // 🏰 DUNGEON TILES: floor squares on the 1-inch (25.4 mm) game grid, with stone walls, doors, corners and
 // pillars, that sit side by side to build a 3D dungeon map. Walls sit on the tile's edge (half a wall each side
 // would be thicker than the grid lines), so two tiles pushed together look like one room.

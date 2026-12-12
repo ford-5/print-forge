@@ -180,6 +180,24 @@
           </div>
           <p class="hint">Tip: fill the carved numbers with paint or a crayon, then wipe the face clean so they stand out.</p>
         </details>
+        <details id="medalBox" class="draw-box">
+          <summary>🏅 Or make a medal</summary>
+          <p class="hint">A medal for something you did: a game you won, a goal you reached, a quiz you aced. The words stand up from the medal, with a hole for a ribbon. Prints flat, no supports.</p>
+          <div class="addbar">
+            <select id="medalShape" aria-label="Medal shape"><option value="circle">⚪ Round</option><option value="star">⭐ Star</option><option value="shield">🛡️ Shield</option><option value="hex">⬡ Hexagon</option></select>
+            <input type="text" id="medalTop" maxlength="14" value="CHAMPION" aria-label="Top words" class="shape-search" style="max-width: 130px; margin: 0;">
+            <input type="text" id="medalMid" maxlength="6" value="1st" aria-label="Big middle" class="shape-search" style="max-width: 80px; margin: 0;">
+            <input type="text" id="medalBottom" maxlength="16" value="GAME NIGHT" aria-label="Bottom words" class="shape-search" style="max-width: 140px; margin: 0;">
+          </div>
+          <div class="addbar">
+            <label class="hint">Across <select id="medalSize"><option value="40">40 mm</option><option value="50" selected>50 mm</option><option value="60">60 mm</option><option value="70">70 mm</option></select></label>
+            <label class="check"><input type="checkbox" id="medalRibbon" checked> 🎀 Ribbon hole</label>
+            <label class="check"><input type="checkbox" id="medalRim" checked> ⭕ Raised edge</label>
+            <button class="btn small" id="medalBtn">🏅 Make the medal</button>
+            <label class="check"><input type="checkbox" id="medalOn"> Medal maker on</label>
+          </div>
+          <p class="hint">Tip: pause the print where the words start and swap to a gold or second color.</p>
+        </details>
         <details id="tileBox" class="draw-box">
           <summary>🏰 Or make dungeon tiles</summary>
           <p class="hint">Floor squares on the 1-inch game grid, with stone walls, doors, corners and pillars. Print a few of each and push them together to build a 3D dungeon for your minis.</p>
@@ -406,7 +424,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-12.1";
+    const PF_VERSION = "2026-12-12.2";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -851,7 +869,7 @@
     // 🆕 START FROM SCRATCH: an empty table with one ball to build from (↩ Undo brings the old model back)
     el("scratchBtn").addEventListener("click", function () {
       if (shapes.length > 1 && !confirm("Clear this model and start from scratch? (↩ Undo brings it back.)")) return;
-      for (const id of ["tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque", "puff"]) if (el(id)) el(id).checked = false;
+      for (const id of ["medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque", "puff"]) if (el(id)) el(id).checked = false;
       shapes = [forgeShape("ball", [0, 0, 10], [20, 20, 20])];
       tuneIndex = 0;
       wishName = "my-model";
@@ -1092,7 +1110,12 @@
       rememberShapes();
       let result;
       try {
-        if (el("tileOn").checked) {
+        if (el("medalOn").checked) {
+          const started = Date.now();
+          result = { tris: forgeMedal({ shape: el("medalShape").value, size: Number(el("medalSize").value), line1: el("medalTop").value, line2: el("medalMid").value,
+                                        line3: el("medalBottom").value, ribbon: el("medalRibbon").checked, rim: el("medalRim").checked }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("tileOn").checked) {
           const started = Date.now();
           result = { tris: forgeDungeonTile({ kind: el("tileKind").value, squares: Number(el("tileSquares").value), height: Number(el("tileHeight").value) || 22 }), seconds: 0 };
           result.seconds = (Date.now() - started) / 1000;
@@ -1281,7 +1304,7 @@
     // 🔀 BEFORE / AFTER: build the same shapes again WITHOUT the photos, then spin both side by side
     let compareFrame = 0;
     function showCompareButton() {
-      const makers = ["tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id) && el(id).checked; });
+      const makers = ["medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id) && el(id).checked; });
       el("compareBtn").classList.toggle("hidden", !(photos.front || photos.side) || makers || !model.length);
     }
     function openCompare() {
@@ -1919,6 +1942,7 @@
       el("diceOn").checked = false;
       el("puzzleOn").checked = false;
       el("tileOn").checked = false;
+      el("medalOn").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
       wishName = "coin-" + (el("mintText").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
@@ -1934,6 +1958,7 @@
       el("diceOn").checked = false;
       el("puzzleOn").checked = false;
       el("tileOn").checked = false;
+      el("medalOn").checked = false;
       el("mint").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
@@ -1945,7 +1970,16 @@
     }
     el("clipBtn").addEventListener("click", makeClip);
     // 🎲 the dice maker
-    const MAKER_SWITCHES = ["tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    const MAKER_SWITCHES = ["medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    // 🏅 the medal maker
+    el("medalBtn").addEventListener("click", function () {
+      for (const id of MAKER_SWITCHES) el(id).checked = id === "medalOn";
+      wishName = "medal-" + (el("medalMid").value.toLowerCase().replace(/[^a-z0-9]+/g, "") || "medal");
+      el("wishNote").textContent = "🏅 Made a " + el("medalSize").value + " mm medal. Untick \"Medal maker on\" to go back to models.";
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    });
+    for (const id of ["medalOn", "medalShape", "medalTop", "medalMid", "medalBottom", "medalSize", "medalRibbon", "medalRim"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     // 🏰 the dungeon tile maker
     el("tileBtn").addEventListener("click", function () {
       for (const id of MAKER_SWITCHES) el(id).checked = id === "tileOn";
@@ -1975,7 +2009,7 @@
     // 🔖 the stamp maker
     el("stampBtn").addEventListener("click", function () {
       el("stampOn").checked = true;
-      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn", "tileOn"]) el(id).checked = false;
+      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn", "tileOn", "medalOn"]) el(id).checked = false;
       const words = el("stampText").value.trim() || "HI";
       wishName = "stamp-" + (words.toLowerCase().replace(/[^a-z0-9]+/g, "") || "hi");
       el("wishNote").textContent = "🔖 Made a stamp that says \"" + words + "\" (flipped, so it prints the right way). Untick \"Stamp maker on\" to go back to models.";
