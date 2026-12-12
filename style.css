@@ -450,3 +450,8 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
 .log-text p { margin: 4px 0 0; }
 .log-stars { display: inline-flex; gap: 0; }
 .star-btn { border: none; background: none; cursor: pointer; font-size: 1.1rem; padding: 0 1px; line-height: 1; }
+
+/* 🖌️ my paints */
+.paint-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.paint-row { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; border-radius: 999px; background: rgba(127,127,127,0.1); }
+.paint-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(0,0,0,0.4); }

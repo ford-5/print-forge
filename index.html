@@ -442,6 +442,19 @@
           <p id="spoolResult" class="info" role="status"></p>
           <p class="hint">Don't know the empty spool weight? Plastic spools are about 200 g, cardboard ones about 150 g.</p>
         </details>
+        <!-- 🖌️ PAINT PLANNER (from App Master Apps): the paints you own, matched to the model's colors -->
+        <details id="paintsBox" class="draw-box">
+          <summary>🖌️ My paints</summary>
+          <p class="hint">Add the paint pots on your shelf. Parts can use them (in the 🔧 Shapes color list), and the 🖨️ Paint guide says which of yours to use.</p>
+          <div class="addbar">
+            <input type="text" id="paintName" maxlength="30" placeholder="Paint name, e.g. Dragon Red" aria-label="Paint name" class="shape-search" style="margin: 0;">
+            <input type="color" id="paintHex" value="#c0392b" aria-label="Paint color" style="width: 48px; height: 34px;">
+            <button class="btn small" id="paintAdd">➕ Add</button>
+            <button class="btn ghost small" id="paintBasic" title="Add 10 everyday colors">➕ Basic set</button>
+          </div>
+          <div id="paintList" class="paint-list"></div>
+          <p id="paintNeed" class="info" role="status"></p>
+        </details>
         <p class="hint" style="margin-top: 10px;">Extra words change things: <em>tall, fat, flat, long</em>, and <em>with wings, horns, a crown, a hat, a sword, a shield, a cape</em>.</p>
         <details>
           <summary>Everything Print Forge knows how to make</summary>
@@ -462,7 +475,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-12.4";
+    const PF_VERSION = "2026-12-12.5";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -647,7 +660,13 @@
           paint.title = "Color of this part (turn on 🎨 Colors under the 3D picture)";
           paint.append(new Option("🎨 –", ""));
           for (const c of PART_COLORS) paint.append(new Option(c.icon + " " + c.name, c.key));
-          paint.value = shape.color || "";
+          const owned = myPaints();
+          if (owned.length) {
+            const group = document.createElement("optgroup"); group.label = "🖌️ My paints";
+            for (const m of owned) group.append(new Option("🖌️ " + m.name, "my:" + m.id));
+            paint.append(group);
+          }
+          paint.value = colorByKey(shape.color) ? shape.color : "";
           paint.addEventListener("change", function () {
             if (paint.value) shape.color = paint.value; else delete shape.color;
             el("colorParts").checked = true;
@@ -1818,12 +1837,64 @@
       { key: "brown", name: "Brown", icon: "🟫", rgb: [130, 85, 55] }, { key: "white", name: "White", icon: "⬜", rgb: [235, 235, 235] },
       { key: "black", name: "Black", icon: "⬛", rgb: [60, 60, 70] }, { key: "pink", name: "Pink", icon: "🩷", rgb: [240, 140, 190] }
     ];
+    // 🖌️ MY PAINTS (the Paint Planner idea from App Master Apps): the paint pots you really own,
+    // kept in this browser. Parts can use them, and the paint guide says which of your paints to use.
+    function myPaints() {
+      try { const list = JSON.parse(localStorage.getItem("printForgePaints") || "[]"); return Array.isArray(list) ? list.filter(function (m) { return m && /^#[0-9a-f]{6}$/i.test(m.hex) && m.id; }) : []; } catch (error) { return []; }
+    }
+    function storePaints(list) { try { localStorage.setItem("printForgePaints", JSON.stringify(list.slice(0, 80))); return true; } catch (error) { return false; } }
+    function hexRgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }); }
+    function colorByKey(key) {
+      if (!key) return null;
+      const built = PART_COLORS.find(function (c) { return c.key === key; });
+      if (built) return built;
+      if (String(key).startsWith("my:")) {
+        const m = myPaints().find(function (x) { return "my:" + x.id === key; });
+        if (m) return { key: key, name: m.name, icon: "🖌️", rgb: hexRgb(m.hex), mine: true };
+      }
+      return null;
+    }
+    // How different two colors look (red and green count a bit more, like our eyes do)
+    function colorGap(a, b) { const r = (a[0] + b[0]) / 2, dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2]; return Math.sqrt((2 + r / 256) * dr * dr + 4 * dg * dg + (2 + (255 - r) / 256) * db * db) / 3; }
+    function closestPaint(rgb) {
+      let best = null, gap = Infinity;
+      for (const m of myPaints()) { const d = colorGap(rgb, hexRgb(m.hex)); if (d < gap) { gap = d; best = m; } }
+      return best ? { paint: best, close: gap < 34 } : null;   // 34: a shade of the same color, not a different color
+    }
+    function drawPaints() {
+      const list = myPaints(), box = el("paintList");
+      box.textContent = "";
+      for (const m of list) {
+        const row = document.createElement("div"); row.className = "paint-row";
+        const dot = document.createElement("span"); dot.className = "paint-dot"; dot.style.background = m.hex;
+        const name = document.createElement("span"); name.textContent = m.name;
+        const del = document.createElement("button"); del.className = "btn ghost small"; del.textContent = "✕"; del.title = "Take " + m.name + " off my paints";
+        del.addEventListener("click", function () { storePaints(myPaints().filter(function (x) { return x.id !== m.id; })); drawPaints(); drawShapeList(); paintModel(); draw(); });
+        row.append(dot, name, del); box.append(row);
+      }
+      // What this model needs, from the paints I have
+      const used = [];
+      for (const sh of shapes) { if (sh.op === "cut") continue; const c = colorByKey(sh.color); if (c && !used.some(function (u) { return u.key === c.key; })) used.push(c); }
+      const need = el("paintNeed");
+      if (!list.length) need.textContent = "No paints yet. Add the ones on your shelf (or tap ➕ Basic set).";
+      else if (!used.length) need.textContent = "Pick colors for the parts (🔧 Shapes tab, or 🎨 Colors) and I'll say which of your paints to use.";
+      else {
+        const missing = [], lines = [];
+        for (const c of used) {
+          if (c.mine) { lines.push(c.name); continue; }
+          const near = closestPaint(c.rgb);
+          if (near && near.close) lines.push(c.name.toLowerCase() + " → your " + near.paint.name); else missing.push(c.name.toLowerCase());
+        }
+        need.textContent = (lines.length ? "🖌️ For this model use: " + lines.join(", ") + ". " : "") + (missing.length ? "🛒 You don't have a close match for: " + missing.join(", ") + "." : "✅ You have every paint you need!");
+      }
+    }
+
     let lastPlaced = null;
     function paintModel() {
       const on = el("colorParts").checked && lastPlaced && !el("plaque").checked;
-      const colored = on ? shapes.filter(function (s) { return s.op !== "cut" && PART_COLORS.some(function (c) { return c.key === s.color; }); }) : [];
+      const colored = on ? shapes.filter(function (s) { return s.op !== "cut" && colorByKey(s.color); }) : [];
       const adds = on && colored.length ? shapes.filter(function (s) { return s.op !== "cut"; }).map(function (s) {
-        const c = PART_COLORS.find(function (p) { return p.key === s.color; });
+        const c = colorByKey(s.color);
         return { distance: forgeCompile(s).distance, rgb: c ? c.rgb : null };
       }) : [];
       const sc = lastPlaced ? lastPlaced.scale : 1, off = lastPlaced ? lastPlaced.offset : [0, 0, 0];
@@ -1837,6 +1908,7 @@
         for (const a of adds) { const d = a.distance(x, y, z); if (d < bestD) { bestD = d; best = a; } }
         if (best && best.rgb) t.paint = best.rgb; else delete t.paint;
       }
+      if (el("paintsBox").open) drawPaints();   // keep "for this model use…" up to date
     }
     const BASE_SHAPES = ["round", "square", "hex", "rock", "hill"];
     function packModel() {
@@ -1867,7 +1939,7 @@
           const sh = { kind: o.k, op: o.c ? "cut" : "add", at: three(o.a), size: three(o.s).map(function (x) { return Math.abs(x); }) };
           if (o.k === "rod") sh.to = three(o.t) || sh.at.slice();
           if (typeof o.nm === "string" && o.nm.trim()) sh.name = o.nm.trim().slice(0, 30);
-          if (PART_COLORS.some(function (c) { return c.key === o.cl; })) sh.color = o.cl;
+          if (colorByKey(o.cl)) sh.color = o.cl;
           for (const key of ["turn", "tip", "roll"]) if (o[key] !== undefined) sh[key] = num(o[key], -360, 360, 0);
           if (o.blend !== undefined) sh.blend = num(o.blend, 0, 20, 1.2);
           if (o.top !== undefined) sh.top = num(o.top, 0, 5, 0);
@@ -2229,7 +2301,7 @@
       const groups = [];
       shapes.forEach(function (sh, i) {
         if (sh.op === "cut") return;
-        const color = PART_COLORS.find(function (c) { return c.key === sh.color; });
+        const color = colorByKey(sh.color);
         const key = color ? color.key : "";
         let g = groups.find(function (x) { return x.key === key; });
         if (!g) { g = { key: key, color: color, parts: [] }; groups.push(g); }
@@ -2259,6 +2331,10 @@
         dot.style.background = g.color ? "rgb(" + g.color.rgb.join(",") + ")" : "repeating-linear-gradient(45deg,#eee,#eee 5px,#ccc 5px,#ccc 10px)";
         const text = add("div", undefined, row);
         add("strong", g.color ? g.color.icon + " " + g.color.name : "No color picked (your choice!)", text);
+        if (g.color && !g.color.mine && myPaints().length) {
+          const near = closestPaint(g.color.rgb);
+          add("div", near && near.close ? "🖌️ Use your " + near.paint.name : "🛒 No close match on your shelf" + (near ? " (nearest: " + near.paint.name + ")" : ""), text);
+        }
         add("div", g.parts.join(" · "), text).className = "tip";
       }
       add("h3", "Painting tips");
@@ -2267,6 +2343,23 @@
                          "Use a tiny brush (or a toothpick) for eyes and small dots.", "When it's dry, a clear varnish keeps the paint from chipping."]) add("p", "✔ " + tip).className = "tip";
     }
     el("paintGuideBtn").addEventListener("click", openPaintGuide);
+    el("paintAdd").addEventListener("click", function () {
+      const name = el("paintName").value.trim().slice(0, 30);
+      if (!name) { el("paintName").focus(); return; }
+      const list = myPaints().filter(function (m) { return m.name.toLowerCase() !== name.toLowerCase(); });
+      list.push({ id: Date.now().toString(36), name: name, hex: el("paintHex").value });
+      storePaints(list); el("paintName").value = ""; drawPaints(); drawShapeList();
+    });
+    el("paintBasic").addEventListener("click", function () {
+      const list = myPaints(); let n = 0;
+      for (const c of PART_COLORS) {
+        if (list.some(function (m) { return m.name.toLowerCase() === c.name.toLowerCase(); })) continue;
+        list.push({ id: Date.now().toString(36) + (n++), name: c.name, hex: "#" + c.rgb.map(function (v) { return v.toString(16).padStart(2, "0"); }).join("") });
+      }
+      storePaints(list); drawPaints(); drawShapeList();
+    });
+    el("paintsBox").addEventListener("toggle", function () { if (this.open) drawPaints(); });
+    drawPaints();
     function showSmooth() {
       const v = Number(el("smooth").value);
       el("smoothValue").textContent = v === 0 ? "sharp corners" : v < 70 ? "crisp" : v <= 130 ? "normal" : v < 220 ? "soft" : "very melty";
