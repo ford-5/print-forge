@@ -373,6 +373,19 @@
         <p class="hint">Tick each step as you go (it remembers, so you can come back).</p>
         <div id="printChecklist" class="checklist"></div>
         <button class="btn ghost small" id="checklistReset">↺ Start a new print</button>
+        <!-- 🧵 FILAMENT CALCULATOR (moved in from App Master Apps): is there enough plastic on the spool for this model? -->
+        <details id="spoolBox" class="draw-box" open>
+          <summary>🧵 Is there enough plastic on my spool?</summary>
+          <p class="hint">Put the spool on a kitchen scale and type what it weighs.</p>
+          <div class="addbar">
+            <label class="hint">Spool weighs <input type="number" id="spoolWeighs" min="0" step="1" placeholder="e.g. 640" style="width: 80px;"> g</label>
+            <label class="hint">Empty spool <input type="number" id="spoolEmpty" min="0" step="1" value="200" style="width: 70px;"> g</label>
+            <label class="hint"><select id="spoolKind" aria-label="Plastic type"><option value="1.24">PLA</option><option value="1.27">PETG</option><option value="1.04">ABS</option><option value="1.07">ASA</option><option value="1.21">TPU</option></select></label>
+            <label class="hint"><select id="spoolThick" aria-label="Filament thickness"><option value="1.75">1.75 mm</option><option value="2.85">2.85 mm</option></select></label>
+          </div>
+          <p id="spoolResult" class="info" role="status"></p>
+          <p class="hint">Don't know the empty spool weight? Plastic spools are about 200 g, cardboard ones about 150 g.</p>
+        </details>
         <p class="hint" style="margin-top: 10px;">Extra words change things: <em>tall, fat, flat, long</em>, and <em>with wings, horns, a crown, a hat, a sword, a shield, a cape</em>.</p>
         <details>
           <summary>Everything Print Forge knows how to make</summary>
@@ -393,7 +406,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-11.1";
+    const PF_VERSION = "2026-12-12.1";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -1161,6 +1174,7 @@
       const mm = function (n) { return n.toFixed(0); };
       el("forgeStatus").textContent = "✓ Ready · drag to turn · tap a part to find it";
       el("printGuess").textContent = printGuess(model);
+      spoolCheck();
       updateCoin();
       showCompareButton();
       // 🧲 Did the magnet pocket fit?
@@ -1193,6 +1207,21 @@
 
     // 🖨️ PRINT QUEUE: a list of things to print next, with the total plastic and time
     let lastGuess = null;
+    // 🧵 the spool check: plastic left = scale reading − empty spool; meters = volume ÷ the filament's round end (π r²)
+    function spoolCheck() {
+      const typed = el("spoolWeighs").value !== "";
+      const left = Math.max(0, Number(el("spoolWeighs").value) - Number(el("spoolEmpty").value));
+      const r = Number(el("spoolThick").value) / 20;   // radius in cm
+      const meters = left / Number(el("spoolKind").value) / (Math.PI * r * r) / 100;
+      try { localStorage.setItem("printForgeSpool", JSON.stringify({ w: el("spoolWeighs").value, e: el("spoolEmpty").value, k: el("spoolKind").value, t: el("spoolThick").value })); } catch (error) { /* fine */ }
+      if (!typed) { el("spoolResult").textContent = ""; return; }
+      let text = "🧵 About " + Math.round(left) + " g of plastic left (" + meters.toFixed(1) + " m).";
+      if (lastGuess && lastGuess.grams) {
+        const fits = Math.floor(left / lastGuess.grams);
+        text += fits >= 1 ? " ✅ Enough for this model (" + lastGuess.grams + " g): you could print it " + fits + " time" + (fits > 1 ? "s" : "") + "." : " ⚠️ Not enough for this model (" + lastGuess.grams + " g). Put on a new spool first!";
+      }
+      el("spoolResult").textContent = text;
+    }
     function loadQueue() { try { const list = JSON.parse(localStorage.getItem("printForgeQueue") || "[]"); return Array.isArray(list) ? list : []; } catch (error) { return []; } }
     function storeQueue(list) { try { localStorage.setItem("printForgeQueue", JSON.stringify(list)); return true; } catch (error) { return false; } }
     function addToQueue() {
@@ -1560,8 +1589,11 @@
       try { localStorage.setItem("printForgeTab", name); } catch (error) { /* fine: it just won't remember */ }
     }
     for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", function () { showTab(t.dataset.tab); });
-    try { showTab(localStorage.getItem("printForgeTab") || "ideas"); } catch (error) { showTab("ideas"); }
+    const tabFromLink = new URLSearchParams(location.search).get("tab");   // e.g. ?tab=print opens the Print tab
+    try { showTab(tabFromLink || localStorage.getItem("printForgeTab") || "ideas"); } catch (error) { showTab("ideas"); }
     el("shelfSaveBtn").addEventListener("click", function () { setTimeout(function () { if (el("shelfNote").classList.contains("good")) el("shelfNote").textContent += " (📚 Saved tab)"; }, 0); });
+    try { const sp = JSON.parse(localStorage.getItem("printForgeSpool") || "null"); if (sp) { el("spoolWeighs").value = sp.w || ""; el("spoolEmpty").value = sp.e || "200"; el("spoolKind").value = sp.k || "1.24"; el("spoolThick").value = sp.t || "1.75"; } } catch (error) { /* fine */ }
+    for (const id of ["spoolWeighs", "spoolEmpty", "spoolKind", "spoolThick"]) el(id).addEventListener("input", spoolCheck);
     el("queueAddBtn").addEventListener("click", addToQueue);
     el("queueClear").addEventListener("click", function () { storeQueue(loadQueue().filter(function (item) { return !item.done; })); renderQueue(); });
     renderQueue();
