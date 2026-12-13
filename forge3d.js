@@ -1962,7 +1962,9 @@ function forgeMedal(options) {
 // 🏰 DUNGEON TILES: floor squares on the 1-inch (25.4 mm) game grid, with stone walls, doors, corners and
 // pillars, that sit side by side to build a 3D dungeon map. Walls sit on the tile's edge (half a wall each side
 // would be thicker than the grid lines), so two tiles pushed together look like one room.
-const DUNGEON_TILE_KINDS = ["floor", "wall", "corner", "door", "corridor", "pillar", "stairs"];
+// 🌲 TERRAIN FORGE (from App Master Apps) adds outdoor pieces on the same grid: trees, rocks, a hill, a fence and a
+// river with a bridge. Every one is shaped to print with no supports (tree tops widen at 45°, rocks are half-domes).
+const DUNGEON_TILE_KINDS = ["floor", "wall", "corner", "door", "corridor", "pillar", "stairs", "tree", "rocks", "hill", "fence", "bridge"];
 function forgeDungeonTile(options) {
   const kind = DUNGEON_TILE_KINDS.includes(options && options.kind) ? options.kind : "floor";
   const n = Math.max(1, Math.min(4, Math.round(Number(options && options.squares) || 2)));
@@ -1981,6 +1983,53 @@ function forgeDungeonTile(options) {
     const left = function () { walls.push([-half, -half + wallT, -half, half]); };
     const right = function () { walls.push([half - wallT, half, -half, half]); };
     if (kind === "wall" || kind === "corner" || kind === "door") back();
+    if (kind === "bridge") {
+      // a river runs across the tile (left to right) so river tiles join up; it is cut down to 1.2 mm, with ripples
+      const rw = W * 0.36, ripple = 0.35 * Math.sin(x * 0.9 + y * 0.4);
+      d = Math.max(d, -Math.max(Math.abs(y) - rw / 2, 1.2 + ripple - z));
+      // an arched plank bridge across it (front to back), solid down to the ground on both banks, with low rails
+      const dw = Math.min(W * 0.5, 16), lift = Math.min(6, wallH * 0.3);
+      const upper = base + 1.5 + lift * Math.cos(Math.PI * y / W), lower = Math.abs(y) > rw / 2 ? 0 : upper - 2.4;
+      const plank = Math.abs(((y % 3) + 3) % 3 - 1.5) < 0.25 ? 0.4 : 0;    // little gaps between the planks
+      d = Math.min(d, Math.max(Math.abs(x) - dw / 2, z - (upper - plank), lower - z, Math.abs(y) - half));
+      d = Math.min(d, Math.max(Math.abs(Math.abs(x) - dw / 2 + 0.8) - 0.8, z - (upper + 4), lower - z, Math.abs(y) - (half - 1)));
+    }
+    if (kind === "fence") {
+      // a wooden fence along the back edge: posts every 8 mm and two rails
+      const fh = Math.max(10, wallH * 0.6), py = half - 2.5;
+      const post = Math.max(Math.abs(((x + half - 4) % 8 + 8) % 8 - 4) - 1.2, Math.abs(x) - (half - 2), Math.abs(y - py) - 1.2, -z, z - (base + fh));
+      const rail = function (zc) { return Math.max(Math.abs(x) - (half - 2), Math.abs(y - py) - 0.8, Math.abs(z - zc) - 1.2); };
+      d = Math.min(d, post, rail(base + fh * 0.4), rail(base + fh * 0.8));
+    }
+    if (kind === "hill") {
+      // a gentle mound (minis can still stand on it), at most a third of the wall height
+      const R = half - 1.5, r = Math.hypot(x, y) / R, h = Math.max(6, wallH * 0.35) * n * 0.6;
+      if (r < 1) d = Math.min(d, Math.max((z - (base + h * (1 - r * r) * (1 - r * r))) * 0.7, -z));
+    }
+    // trees and rocks go in the middle of every grid square
+    if (kind === "tree" || kind === "rocks") {
+      const cx = Math.floor((x + half) / sq), cy = Math.floor((y + half) / sq);
+      for (let i = Math.max(0, cx - 1); i <= Math.min(n - 1, cx + 1); i++) for (let j = Math.max(0, cy - 1); j <= Math.min(n - 1, cy + 1); j++) {
+        const mx = -half + sq * (i + 0.5), my = -half + sq * (j + 0.5), dx = x - mx, dy = y - my, rad = Math.hypot(dx, dy);
+        if (kind === "tree") {
+          // a pine: trunk, then two leafy layers that widen at 45° (no supports needed) and close to a point
+          const th = wallH * 0.35, r = sq * 0.38;
+          d = Math.min(d, Math.max(rad - 2.4, -z, z - (base + th + 1)));
+          for (const [z0, rr, hh] of [[base + th, r, wallH * 0.85], [base + th + wallH * 0.5, r * 0.75, wallH * 0.7]]) {
+            const grow = (z - z0) - rad, shrink = (z0 + hh - z) * rr / hh - rad;   // positive inside
+            d = Math.min(d, -Math.min(grow, shrink) * 0.7);
+          }
+        } else {
+          // three lumpy half-domes
+          const seed = i * 7 + j * 13;
+          for (let k = 0; k < 3; k++) {
+            const a = seed + k * 2.1, ox = Math.cos(a) * sq * 0.17, oy = Math.sin(a) * sq * 0.17, rr = sq * (0.22 - k * 0.04);
+            const bump = 0.5 * Math.sin(x * 1.3 + k) * Math.sin(y * 1.1) * Math.sin(z * 1.7);
+            d = Math.min(d, Math.max((Math.hypot(dx - ox, dy - oy, (z - base) / 0.75) - rr) * 0.75 + bump, -z));
+          }
+        }
+      }
+    }
     if (kind === "corner") left();
     if (kind === "corridor") { left(); right(); }
     for (const w of walls) {
@@ -2014,7 +2063,7 @@ function forgeDungeonTile(options) {
     }
     return d;
   };
-  const top = base + wallH + 1;
+  const top = base + wallH * (kind === "tree" ? 1.6 : 1) + 1;
   const cell = Math.max(0.42, W / 200);   // enough for the brick lines, without a huge file
   const origin = [-half - 1, -half - 1, -cell * 2];
   const nx = Math.ceil((W + 2) / cell) + 1, nz = Math.ceil((top + cell * 3) / cell) + 1;

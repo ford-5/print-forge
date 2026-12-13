@@ -249,12 +249,13 @@
           <p class="hint">Tip: pause the print where the words start and swap to a gold or second color.</p>
         </details>
         <details id="tileBox" class="draw-box">
-          <summary>🏰 Or make dungeon tiles</summary>
-          <p class="hint">Floor squares on the 1-inch game grid, with stone walls, doors, corners and pillars. Print a few of each and push them together to build a 3D dungeon for your minis.</p>
+          <summary>🏰 Or make dungeon tiles and 🌲 outdoor terrain</summary>
+          <p class="hint">Floor squares on the 1-inch game grid, with stone walls, doors, corners and pillars. Print a few of each and push them together to build a 3D dungeon for your minis. 🌲 Outdoors (Terrain Forge): trees, rocks, a hill, a fence, and a river with a bridge, all on the same grid and all printable with no supports.</p>
           <div class="addbar">
             <select id="tileKind" aria-label="Which tile">
               <option value="floor">⬜ Floor</option><option value="wall">🧱 Wall</option><option value="corner">📐 Corner</option>
               <option value="door">🚪 Door</option><option value="corridor">↕️ Corridor</option><option value="pillar">🏛️ Pillar</option><option value="stairs">🪜 Stairs</option>
+              <optgroup label="🌲 Terrain Forge: outdoors"><option value="tree">🌲 Trees</option><option value="rocks">🪨 Rocks</option><option value="hill">⛰️ Hill</option><option value="fence">🪵 Fence</option><option value="bridge">🌉 River and bridge</option></optgroup>
             </select>
             <select id="tileSquares" aria-label="How many squares across">
               <option value="1">1 × 1 squares</option><option value="2" selected>2 × 2 squares</option><option value="3">3 × 3 squares</option><option value="4">4 × 4 squares</option>
@@ -536,7 +537,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-13.3";
+    const PF_VERSION = "2026-12-13.4";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -2337,7 +2338,8 @@
     const MT_DOORS = ["door", "opendoor", "lockeddoor"];
     const MT_INFO = {
       floor: { label: "⬜ Floor", color: "#d9cdb8" }, wall: { label: "🧱 Wall", color: "#c79a5d" }, corner: { label: "📐 Corner", color: "#b5794a" },
-      corridor: { label: "↕️ Corridor", color: "#8fb0c9" }, door: { label: "🚪 Door", color: "#7d5636" }
+      corridor: { label: "↕️ Corridor", color: "#8fb0c9" }, door: { label: "🚪 Door", color: "#7d5636" },
+      tree: { label: "🌲 Trees", color: "#5f9a4e" }, rocks: { label: "🪨 Rocks", color: "#9a9590" }, bridge: { label: "🌉 River", color: "#4f86c6" }
     };
     function mtMaps() {
       const list = [];
@@ -2382,6 +2384,9 @@
         const n = (s.up ? 1 : 0) + (s.down ? 1 : 0) + (s.left ? 1 : 0) + (s.right ? 1 : 0);
         let k = "floor";
         if (MT_DOORS.includes(t(x, y))) k = "door";
+        else if (["tree", "bush"].includes(t(x, y))) k = "tree";
+        else if (t(x, y) === "rubble") k = "rocks";
+        else if (t(x, y) === "water") k = "bridge";
         else if (n === 1) k = "wall";
         else if (n === 2) k = (s.up && s.down) || (s.left && s.right) ? "corridor" : "corner";
         else if (n >= 3) k = "corner";   // a dead end: a corner tile, with a spare wall tile pushed against it
@@ -2418,7 +2423,7 @@
       const maps = mtMaps(), chosen = maps[Number(el("mtMap").value)];
       if (!chosen) return;
       const plan = mtPlan(chosen.map);
-      const counts = { floor2: plan.floors2.length, floor: 0, wall: 0, corner: 0, corridor: 0, door: 0 };
+      const counts = { floor2: plan.floors2.length, floor: 0, wall: 0, corner: 0, corridor: 0, door: 0, tree: 0, rocks: 0, bridge: 0 };
       let deadEnds = 0;
       plan.kind.forEach(function (k, i) {
         if (!k || (k === "floor" && plan.used[i])) return;
@@ -2429,7 +2434,7 @@
       counts.wall += deadEnds;   // each dead end needs a wall tile pushed against its corner
       mtDraw(plan);
       const list = el("mtList"); list.textContent = "";
-      const rows = [["floor2", "⬜ Floor, 2 × 2", "floor", 2], ["floor", "⬜ Floor, 1 × 1", "floor", 1], ["wall", "🧱 Wall", "wall", 1], ["corner", "📐 Corner", "corner", 1], ["corridor", "↕️ Corridor", "corridor", 1], ["door", "🚪 Door", "door", 1]];
+      const rows = [["floor2", "⬜ Floor, 2 × 2", "floor", 2], ["floor", "⬜ Floor, 1 × 1", "floor", 1], ["wall", "🧱 Wall", "wall", 1], ["corner", "📐 Corner", "corner", 1], ["corridor", "↕️ Corridor", "corridor", 1], ["door", "🚪 Door", "door", 1], ["tree", "🌲 Tree", "tree", 1], ["rocks", "🪨 Rocks", "rocks", 1], ["bridge", "🌉 River (one has the bridge)", "bridge", 1]];
       let total = 0;
       for (const [key, label, kindName, squares] of rows) {
         if (!counts[key]) continue;
@@ -2465,7 +2470,7 @@
       else el("kitMaps").textContent = "No battle maps yet: the kit leaves out tiles and monsters.";
     }
     function kitTiles(plan) {
-      const counts = { floor2: plan.floors2.length, floor: 0, wall: 0, corner: 0, corridor: 0, door: 0 };
+      const counts = { floor2: plan.floors2.length, floor: 0, wall: 0, corner: 0, corridor: 0, door: 0, tree: 0, rocks: 0, bridge: 0 };
       plan.kind.forEach(function (k, i) {
         if (!k || (k === "floor" && plan.used[i])) return;
         counts[k]++;
@@ -2498,7 +2503,7 @@
       }
       // the list: one line per thing, with how to build it (for the estimate) and how to open it in its maker
       const items = [];
-      const tileLabel = { floor2: ["⬜ Floor tile, 2 × 2", "floor", 2], floor: ["⬜ Floor tile, 1 × 1", "floor", 1], wall: ["🧱 Wall tile", "wall", 1], corner: ["📐 Corner tile", "corner", 1], corridor: ["↕️ Corridor tile", "corridor", 1], door: ["🚪 Door tile", "door", 1] };
+      const tileLabel = { floor2: ["⬜ Floor tile, 2 × 2", "floor", 2], floor: ["⬜ Floor tile, 1 × 1", "floor", 1], wall: ["🧱 Wall tile", "wall", 1], corner: ["📐 Corner tile", "corner", 1], corridor: ["↕️ Corridor tile", "corridor", 1], door: ["🚪 Door tile", "door", 1], tree: ["🌲 Tree tile", "tree", 1], rocks: ["🪨 Rocks tile", "rocks", 1], bridge: ["🌉 River tile", "bridge", 1] };
       for (const h of pickedHeroes) items.push({ key: "hero:" + h.name, label: "🧙 " + h.name + " (mini)", count: 1,
         build: function () { return forgeBuild(forgeHeroRecipe(h).shapes, Object.assign(settingsNow(), { size: 32, base: true, keychain: false, magnet: false, plaque: false, puff: false, nameText: "" })).tris; },
         make: function () { makeHeroMini(h); } });
