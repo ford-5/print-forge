@@ -2192,7 +2192,12 @@ function forgeDie(options) {
     if (j >= 0) numbers[j] = sides + 1 - next;
     next++;
   }
-  const label = function (n) { const t = sides === 10 ? String(n % 10) : String(n); return t === "6" || t === "9" ? t + "." : t; };
+  // 🎲 Dice Lab: your own word or symbol for any number (an empty one leaves that face blank)
+  const own = Array.isArray(options && options.faceText) ? options.faceText : null;
+  const label = function (n) {
+    if (own && typeof own[n - 1] === "string") return own[n - 1].trim().slice(0, 4);
+    const t = sides === 10 ? String(n % 10) : String(n); return t === "6" || t === "9" ? t + "." : t;
+  };
   const glyphCache = {};
   const glyph = function (text) {
     if (!glyphCache[text]) {
@@ -2226,7 +2231,9 @@ function forgeDie(options) {
     }
     const up = flatUp([0, 0, 1]) || flatUp([0, 1, 0]);
     return [{ at: centre, up: up, text: label(numbers[i]) }];
-  });
+  }).map(function (list) { return list.filter(function (lab) { return lab.text; }); });
+  // remembered for the 🎲 Roll it! button: which way each face points, and what it says
+  forgeDie.info = { sides: sides, faces: faces, numbers: numbers, text: numbers.map(label), up: labels.map(function (l) { return l[0] ? l[0].up : null; }) };
   const field = function (x, y, z) {
     let worst = -Infinity, near = 0;
     for (let i = 0; i < faces.length; i++) {

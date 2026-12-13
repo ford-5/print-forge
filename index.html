@@ -178,6 +178,18 @@
             <button class="btn small" id="diceBtn">🎲 Make the die</button>
             <label class="check"><input type="checkbox" id="diceOn"> Dice maker on</label>
           </div>
+          <!-- 🎲 DICE LAB (from App Master Apps): your own words and symbols on the faces, and a roll in 3D -->
+          <details id="diceLab">
+            <summary>🧪 Dice Lab: your own faces</summary>
+            <p class="hint">Change what each face says: a word (up to 4 letters), a symbol, or nothing for a blank face. Leave it as it is for normal numbers.</p>
+            <div class="addbar" id="diceIdeas"></div>
+            <div class="addbar" id="diceSymbols"></div>
+            <div class="addbar" id="diceFaces"></div>
+          </details>
+          <div class="addbar">
+            <button class="btn small" id="diceRoll" type="button">🎲 Roll it!</button>
+            <span id="diceResult" class="info" role="status"></span>
+          </div>
           <p class="hint">Tip: fill the carved numbers with paint or a crayon, then wipe the face clean so they stand out.</p>
         </details>
         <details id="pixelBox" class="draw-box">
@@ -497,7 +509,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-12.6";
+    const PF_VERSION = "2026-12-13.1";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -1212,7 +1224,7 @@
           result.seconds = (Date.now() - started) / 1000;
         } else if (el("diceOn").checked) {
           const started = Date.now();
-          result = { tris: forgeDie({ sides: Number(el("diceSides").value), size: Number(el("diceSize").value) || 20 }), seconds: 0 };
+          result = { tris: forgeDie({ sides: Number(el("diceSides").value), size: Number(el("diceSize").value) || 20, faceText: diceFaceText() }), seconds: 0 };
           result.seconds = (Date.now() - started) / 1000;
         } else if (el("stampOn").checked) {
           const started = Date.now();
@@ -2309,7 +2321,118 @@
       el("wishNote").classList.add("good");
       rebuildSoon(0);
     });
-    for (const id of ["diceOn", "diceSides", "diceSize"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    for (const id of ["diceOn", "diceSize"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    // 🧪 DICE LAB: one box per number; a box that still says its own number is left alone
+    let diceLastBox = null;
+    function diceFaceText() {
+      const boxes = Array.from(document.querySelectorAll("#diceFaces input"));
+      if (!boxes.length || boxes.every(function (b) { return b.value === b.dataset.plain; })) return null;
+      return boxes.map(function (b) { return b.value === b.dataset.plain ? (b.dataset.plain === "6" || b.dataset.plain === "9" ? b.value + "." : b.value) : b.value; });
+    }
+    function drawDiceFaces(values) {
+      const sides = Number(el("diceSides").value), box = el("diceFaces");
+      box.textContent = "";
+      for (let n = 1; n <= sides; n++) {
+        const plain = sides === 10 ? String(n % 10) : String(n);
+        const label = document.createElement("label"); label.className = "hint";
+        const input = document.createElement("input");
+        input.type = "text"; input.maxLength = 4; input.style.width = "52px"; input.dataset.plain = plain;
+        input.value = values && typeof values[n - 1] === "string" ? values[n - 1] : plain;
+        input.setAttribute("aria-label", "What the " + plain + " face says");
+        for (const kind of ["focus", "pointerdown", "input"]) input.addEventListener(kind, function () { diceLastBox = input; });
+        input.addEventListener("change", function () { if (el("diceOn").checked) rebuildSoon(0); });
+        label.append(plain + " → ", input);
+        box.append(label);
+      }
+    }
+    const DICE_IDEAS = [
+      { name: "🔢 Numbers", make: function () { return null; } },
+      { name: "⭐ Star for the best roll", make: function (sides) { const v = []; for (let n = 1; n <= sides; n++) v.push(sides === 10 ? String(n % 10) : String(n)); v[sides - 1] = "★"; return v; } },
+      { name: "➕ Plus / minus (d6)", sides: 6, make: function () { return ["+", "−", "", "", "+", "−"]; } },
+      { name: "✅ Yes / No (d6)", sides: 6, make: function () { return ["YES", "NO", "YES", "NO", "YES", "NO"]; } },
+      { name: "🧭 Directions (d8)", sides: 8, make: function () { return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]; } },
+      { name: "⚔️ Hit / miss (d6)", sides: 6, make: function () { return ["MISS", "MISS", "HIT", "HIT", "HIT", "★"]; } }
+    ];
+    for (const idea of DICE_IDEAS) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost small"; b.textContent = idea.name;
+      b.addEventListener("click", function () {
+        if (idea.sides) el("diceSides").value = String(idea.sides);
+        drawDiceFaces(idea.make(Number(el("diceSides").value)));
+        if (el("diceOn").checked) rebuildSoon(0);
+      });
+      el("diceIdeas").append(b);
+    }
+    for (const symbol of ["★", "♥", "♦", "♣", "♠", "●", "▲", "✚", "✓", "✗", "☀", "☾"]) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost small"; b.textContent = symbol;
+      b.setAttribute("aria-label", "Put " + symbol + " on a face");
+      b.addEventListener("click", function () {
+        const box = diceLastBox || document.querySelector("#diceFaces input");
+        if (!box) return;
+        box.value = symbol; box.focus();
+        if (el("diceOn").checked) rebuildSoon(0);
+      });
+      el("diceSymbols").append(b);
+    }
+    el("diceSides").addEventListener("change", function () { drawDiceFaces(null); rebuildSoon(0); });
+    drawDiceFaces(null);
+
+    // 🎲 ROLL IT: the die tumbles in the preview and lands with the rolled face toward you
+    let diceRolling = 0;
+    function turnBetween(a, b) {
+      // the rotation that turns direction a into direction b (both length 1), as a function on points
+      const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      if (dot < -0.9999) { const p = Math.abs(a[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]; const k = forgeCross(a, p), l = Math.hypot(k[0], k[1], k[2]); return aroundAxis([k[0] / l, k[1] / l, k[2] / l], Math.PI); }
+      const k = forgeCross(a, b), f = 1 / (1 + dot);
+      return function (v) {
+        const kv = forgeCross(k, v), kkv = forgeCross(k, kv);
+        return [v[0] + kv[0] + kkv[0] * f, v[1] + kv[1] + kkv[1] * f, v[2] + kv[2] + kkv[2] * f];
+      };
+    }
+    function forgeCross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+    function aroundAxis(k, t) {
+      const c = Math.cos(t), sn = Math.sin(t);
+      return function (v) {
+        const kv = forgeCross(k, v), d = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+        return [v[0] * c + kv[0] * sn + k[0] * d * (1 - c), v[1] * c + kv[1] * sn + k[1] * d * (1 - c), v[2] * c + kv[2] * sn + k[2] * d * (1 - c)];
+      };
+    }
+    function rollDie() {
+      const info = forgeDie.info;
+      if (!el("diceOn").checked || !info || !model.length) { el("diceResult").textContent = "Press 🎲 Make the die first."; return; }
+      stopSpinning();
+      const pick = Math.floor(Math.random() * info.faces.length);
+      // a d4 is read at the top corner, so its rolled face goes DOWN; every other die shows the rolled face to you
+      const tilt = 0.38, toYou = [0, -Math.cos(tilt) * 0.75, Math.sin(tilt) + 0.3], l = Math.hypot(toYou[0], toYou[1], toYou[2]);
+      const target = info.sides === 4 ? [0, 0, -1] : [toYou[0] / l, toYou[1] / l, toYou[2] / l];
+      const first = turnBetween(info.faces[pick], target);
+      // then spin around that direction so the words read the right way up
+      let upright = function (v) { return v; };
+      if (info.up[pick] && info.sides !== 4) {
+        const u = first(info.up[pick]), screenUp = [0, Math.sin(tilt), Math.cos(tilt)];
+        const flat = function (v) { const d = v[0] * target[0] + v[1] * target[1] + v[2] * target[2]; return [v[0] - d * target[0], v[1] - d * target[1], v[2] - d * target[2]]; };
+        const a = flat(u), b = flat(screenUp);
+        const ang = Math.atan2(forgeCross(a, b)[0] * target[0] + forgeCross(a, b)[1] * target[1] + forgeCross(a, b)[2] * target[2], a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
+        upright = aroundAxis(target, ang);
+      }
+      const land = function (v) { return upright(first(v)); };
+      const axis = (function () { const v = [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], n = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / n, v[1] / n, v[2] / n]; })();
+      const turns = 3 + Math.random() * 2, length = 1300, startedAt = performance.now(), base = model;
+      const id = ++diceRolling;
+      el("diceResult").textContent = "🎲 Rolling…";
+      const frame = function () {
+        if (id !== diceRolling) return;
+        const now = performance.now();
+        const t = Math.min(1, (now - startedAt) / length), ease = 1 - Math.pow(1 - t, 3);
+        const spin = aroundAxis(axis, (1 - ease) * turns * Math.PI * 2);
+        const move = function (p) { return land(spin(p)); };
+        drawModel(el("preview"), base.map(function (tri) { return [move(tri[0]), move(tri[1]), move(tri[2])]; }), 0, MODEL_COLORS, []);
+        if (t < 1) { setTimeout(frame, 30); return; }   // a timer, not animation frames: it still finishes in a hidden tab
+        const said = info.text[pick];
+        el("diceResult").textContent = said ? "You rolled " + said.replace(/\.$/, "") + "!" : "You rolled a blank face!";
+      };
+      frame();
+    }
+    el("diceRoll").addEventListener("click", rollDie);
     // 🔖 the stamp maker
     el("stampBtn").addEventListener("click", function () {
       el("stampOn").checked = true;
