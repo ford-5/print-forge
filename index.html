@@ -264,6 +264,17 @@
             <label class="check"><input type="checkbox" id="tileOn"> Tile maker on</label>
           </div>
           <p class="hint">Tip: a 2 × 2 floor tile fits most printers fast. Lower walls (12–15 mm) let you see your minis better.</p>
+          <!-- 🧩 MAP TO TILES (from App Master Apps): read a Dragon Table battle map (same website, same browser
+               storage) and work out which tiles to print, with a picture of where each one goes -->
+          <details id="mapTiles">
+            <summary>🗺️ From my Dragon Table map: which tiles to print?</summary>
+            <p class="hint">Pick a battle map you made in Dragon Table. Every open square becomes a tile, and the walls you painted become tile walls.</p>
+            <div class="addbar"><select id="mtMap" aria-label="Which map"></select> <button class="btn small" id="mtGo" type="button">🧩 Work it out</button></div>
+            <label class="check"><input type="checkbox" id="mtOutside"> Also the open ground outside the walls</label>
+            <canvas id="mtPicture" width="320" height="200" aria-label="Your map as tiles" style="width: 100%; max-width: 480px; display: none; border-radius: 8px; background: #2b2233;"></canvas>
+            <div id="mtList"></div>
+            <p class="hint" id="mtNote" role="status"></p>
+          </details>
         </details>
         <details id="puzzleBox" class="draw-box">
           <summary>🧩 Or make a jigsaw puzzle</summary>
@@ -509,7 +520,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-13.1";
+    const PF_VERSION = "2026-12-13.2";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -2305,6 +2316,118 @@
       rebuildSoon(0);
     });
     for (const id of ["tileOn", "tileKind", "tileSquares", "tileHeight"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
+    // 🧩 MAP TO TILES: Dragon Table keeps the map you're working on in "battleMap" and named copies in "savedMaps"
+    const MT_WALLS = ["wall", "fence", "glass", "force", "statue"];       // squares that are solid: they become tile walls
+    const MT_DOORS = ["door", "opendoor", "lockeddoor"];
+    const MT_INFO = {
+      floor: { label: "⬜ Floor", color: "#d9cdb8" }, wall: { label: "🧱 Wall", color: "#c79a5d" }, corner: { label: "📐 Corner", color: "#b5794a" },
+      corridor: { label: "↕️ Corridor", color: "#8fb0c9" }, door: { label: "🚪 Door", color: "#7d5636" }
+    };
+    function mtMaps() {
+      const list = [];
+      const ok = function (m) { return m && typeof m === "object" && m.terrain && typeof m.terrain === "object" && Number(m.cols) > 0 && Number(m.rows) > 0; };
+      try { const now = JSON.parse(localStorage.getItem("battleMap") || "null"); if (ok(now)) list.push({ name: "🗺️ The map open on the Battle Map", map: now }); } catch (e) { /* none */ }
+      try { for (const s of JSON.parse(localStorage.getItem("savedMaps") || "[]")) if (s && ok(s.map)) list.push({ name: "💾 " + String(s.name).slice(0, 40), map: s.map }); } catch (e) { /* none */ }
+      return list;
+    }
+    function mtFill() {
+      const maps = mtMaps(), box = el("mtMap");
+      box.textContent = "";
+      for (let i = 0; i < maps.length; i++) { const o = document.createElement("option"); o.value = String(i); o.textContent = maps[i].name; box.append(o); }
+      el("mtGo").disabled = !maps.length;
+      el("mtNote").textContent = maps.length ? "" : "No Dragon Table maps in this browser yet. Make one on the Battle Map (ford-5.github.io/dragon-table/map.html), then come back.";
+      return maps;
+    }
+    // Work out a tile for every open square. Returns { cols, rows, kind: [...], wallSides: [...], floors2: [[x, y], ...] }
+    function mtPlan(map) {
+      const cols = Math.min(40, Math.round(Number(map.cols))), rows = Math.min(40, Math.round(Number(map.rows)));
+      const t = function (x, y) { return x < 0 || y < 0 || x >= cols || y >= rows ? "" : String(map.terrain[x + "," + y] || ""); };
+      const solid = function (x, y) { return MT_WALLS.includes(t(x, y)); };
+      // find the open areas; an area that reaches the map's edge is "outside" (left out if there are closed rooms)
+      const area = new Array(cols * rows).fill(-1), edge = [];
+      for (let start = 0; start < cols * rows; start++) {
+        if (area[start] >= 0 || solid(start % cols, Math.floor(start / cols))) continue;
+        const id = edge.length; edge.push(false);
+        const stack = [start]; area[start] = id;
+        while (stack.length) {
+          const i = stack.pop(), x = i % cols, y = Math.floor(i / cols);
+          if (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) edge[id] = true;
+          for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+            if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || solid(nx, ny)) continue;
+            const j = ny * cols + nx; if (area[j] < 0) { area[j] = id; stack.push(j); }
+          }
+        }
+      }
+      const skipOutside = !el("mtOutside").checked && edge.some(function (e) { return !e; });
+      const kind = [], sides = [];
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        if (solid(x, y) || (skipOutside && edge[area[y * cols + x]])) { kind.push(""); sides.push(null); continue; }
+        const s = { up: solid(x, y - 1), down: solid(x, y + 1), left: solid(x - 1, y), right: solid(x + 1, y) };
+        const n = (s.up ? 1 : 0) + (s.down ? 1 : 0) + (s.left ? 1 : 0) + (s.right ? 1 : 0);
+        let k = "floor";
+        if (MT_DOORS.includes(t(x, y))) k = "door";
+        else if (n === 1) k = "wall";
+        else if (n === 2) k = (s.up && s.down) || (s.left && s.right) ? "corridor" : "corner";
+        else if (n >= 3) k = "corner";   // a dead end: a corner tile, with a spare wall tile pushed against it
+        kind.push(k); sides.push(s);
+      }
+      // join plain floor squares into 2 × 2 floor tiles where four sit together (fewer, faster prints)
+      const used = new Array(cols * rows).fill(false), floors2 = [];
+      for (let y = 0; y + 1 < rows; y++) for (let x = 0; x + 1 < cols; x++) {
+        const cells = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].map(function (c) { return c[1] * cols + c[0]; });
+        if (cells.every(function (i) { return kind[i] === "floor" && !used[i]; })) { cells.forEach(function (i) { used[i] = true; }); floors2.push([x, y]); }
+      }
+      return { cols: cols, rows: rows, kind: kind, sides: sides, used: used, floors2: floors2 };
+    }
+    function mtDraw(plan) {
+      const c = el("mtPicture"), sq = Math.max(8, Math.min(22, Math.floor(480 / Math.max(plan.cols, plan.rows))));
+      c.width = plan.cols * sq; c.height = plan.rows * sq; c.style.display = "block";
+      const g = c.getContext("2d");
+      g.fillStyle = "#2b2233"; g.fillRect(0, 0, c.width, c.height);
+      for (let y = 0; y < plan.rows; y++) for (let x = 0; x < plan.cols; x++) {
+        const k = plan.kind[y * plan.cols + x]; if (!k) continue;
+        g.fillStyle = MT_INFO[k].color; g.fillRect(x * sq + 0.5, y * sq + 0.5, sq - 1, sq - 1);
+        const s = plan.sides[y * plan.cols + x];
+        g.fillStyle = "#3a2a1c";
+        const t = Math.max(2, sq / 6);
+        if (s.up) g.fillRect(x * sq, y * sq, sq, t);
+        if (s.down) g.fillRect(x * sq, (y + 1) * sq - t, sq, t);
+        if (s.left) g.fillRect(x * sq, y * sq, t, sq);
+        if (s.right) g.fillRect((x + 1) * sq - t, y * sq, t, sq);
+      }
+      g.strokeStyle = "#5a4bd6"; g.lineWidth = 2;
+      for (const f of plan.floors2) g.strokeRect(f[0] * sq + 1.5, f[1] * sq + 1.5, sq * 2 - 3, sq * 2 - 3);
+    }
+    el("mtGo").addEventListener("click", function () {
+      const maps = mtMaps(), chosen = maps[Number(el("mtMap").value)];
+      if (!chosen) return;
+      const plan = mtPlan(chosen.map);
+      const counts = { floor2: plan.floors2.length, floor: 0, wall: 0, corner: 0, corridor: 0, door: 0 };
+      let deadEnds = 0;
+      plan.kind.forEach(function (k, i) {
+        if (!k || (k === "floor" && plan.used[i])) return;
+        counts[k]++;
+        const s = plan.sides[i];
+        if (k === "corner" && (s.up ? 1 : 0) + (s.down ? 1 : 0) + (s.left ? 1 : 0) + (s.right ? 1 : 0) >= 3) deadEnds++;
+      });
+      counts.wall += deadEnds;   // each dead end needs a wall tile pushed against its corner
+      mtDraw(plan);
+      const list = el("mtList"); list.textContent = "";
+      const rows = [["floor2", "⬜ Floor, 2 × 2", "floor", 2], ["floor", "⬜ Floor, 1 × 1", "floor", 1], ["wall", "🧱 Wall", "wall", 1], ["corner", "📐 Corner", "corner", 1], ["corridor", "↕️ Corridor", "corridor", 1], ["door", "🚪 Door", "door", 1]];
+      let total = 0;
+      for (const [key, label, kindName, squares] of rows) {
+        if (!counts[key]) continue;
+        total += counts[key];
+        const line = document.createElement("div"); line.className = "addbar";
+        const text = document.createElement("span"); text.textContent = counts[key] + " × " + label;
+        const make = document.createElement("button"); make.type = "button"; make.className = "btn ghost small"; make.textContent = "🖨️ Make it";
+        make.addEventListener("click", function () { el("tileKind").value = kindName; el("tileSquares").value = String(squares); el("tileBtn").click(); });
+        line.append(text, make); list.append(line);
+      }
+      el("mtNote").textContent = total ? "🧩 " + total + " tiles in all. In the picture, the purple boxes are 2 × 2 floors and the dark lines are walls: turn each wall, corner or corridor tile so its walls sit on those lines." + (deadEnds ? " (" + deadEnds + " dead end" + (deadEnds > 1 ? "s" : "") + ": push a wall tile against the corner tile.)" : "")
+        : "This map has no open squares. Paint some walls on it in Dragon Table first!";
+    });
+    el("mapTiles").addEventListener("toggle", function () { if (el("mapTiles").open) mtFill(); });
     // 🧩 the puzzle maker
     el("puzzleBtn").addEventListener("click", function () {
       for (const id of MAKER_SWITCHES) el(id).checked = id === "puzzleOn";
