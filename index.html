@@ -445,6 +445,22 @@
         <div id="queue" class="queue"></div>
         <button class="btn ghost small hidden" id="queueClear">🧹 Clear the printed ones</button>
       </section>
+      <!-- ===== 📦 GAME NIGHT PRINT KIT (from App Master Apps): one list of everything to print for a game night,
+           made from what Dragon Table saved in this browser (heroes, battle maps and the monsters on them) ===== -->
+      <section class="card" id="kitBox">
+        <h2><span class="step">📦</span> Game night print kit</h2>
+        <p class="hint">Everything to print for your next adventure in one list, with the plastic and time. It uses your Dragon Table heroes and the battle maps for the adventure's fights (send a fight to the Battle Map, then save the map).</p>
+        <div id="kitHeroes" class="addbar"></div>
+        <div id="kitMaps" class="addbar"></div>
+        <div class="addbar">
+          <label class="check"><input type="checkbox" id="kitDice" checked> 🎲 a d20 each (and one for the GM)</label>
+          <label class="check"><input type="checkbox" id="kitClips" checked> 🎯 initiative clips</label>
+          <label class="hint">🪙 Coins each <input type="number" id="kitCoins" min="0" max="20" value="5" style="width: 56px;"></label>
+        </div>
+        <button class="btn small" id="kitGo" type="button">📦 Make my kit list</button>
+        <p id="kitTotal" class="info" role="status"></p>
+        <div id="kitList" class="queue"></div>
+      </section>
       <!-- ===== 📒 print log (the Print Tracker idea from App Master Apps): everything you've printed, with a photo and notes ===== -->
       <section class="card">
         <h2><span class="step">📒</span> My print log</h2>
@@ -520,7 +536,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-13.2";
+    const PF_VERSION = "2026-12-13.3";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -2428,6 +2444,109 @@
         : "This map has no open squares. Paint some walls on it in Dragon Table first!";
     });
     el("mapTiles").addEventListener("toggle", function () { if (el("mapTiles").open) mtFill(); });
+
+    // 📦 GAME NIGHT PRINT KIT
+    function kitGuess(tris) {   // the same guess as printGuess, without touching the readout
+      let vol = 0;
+      for (const t of tris) vol += vDot(t[0], vCross(t[1], t[2])) / 6;
+      const cm3 = Math.abs(vol) / 1000;
+      if (!cm3) return { grams: 0, fast: 0, slow: 0 };
+      const fill = cm3 < 5 ? 0.6 : cm3 < 30 ? 0.45 : 0.35, grams = Math.max(1, Math.round(cm3 * 1.24 * fill));
+      return { grams: grams, fast: grams / 30 * 60 + 8, slow: grams / 12 * 60 + 12 };
+    }
+    function kitDone() { try { return JSON.parse(localStorage.getItem("printForgeKit") || "{}") || {}; } catch (e) { return {}; } }
+    function kitFill() {
+      const heroes = forgeLoadHeroes(), maps = mtMaps();
+      el("kitHeroes").textContent = ""; el("kitMaps").textContent = "";
+      const tick = function (box, value, text, on) { const l = document.createElement("label"); l.className = "check"; const c = document.createElement("input"); c.type = "checkbox"; c.value = value; c.checked = on; l.append(c, " " + text); box.append(l); };
+      if (heroes.length) heroes.forEach(function (h, i) { tick(el("kitHeroes"), String(i), "🧙 " + h.name.slice(0, 24), true); });
+      else el("kitHeroes").textContent = "No Dragon Table heroes in this browser yet: the kit counts 4 players.";
+      if (maps.length) maps.forEach(function (m, i) { tick(el("kitMaps"), String(i), m.name, i === 0); });
+      else el("kitMaps").textContent = "No battle maps yet: the kit leaves out tiles and monsters.";
+    }
+    function kitTiles(plan) {
+      const counts = { floor2: plan.floors2.length, floor: 0, wall: 0, corner: 0, corridor: 0, door: 0 };
+      plan.kind.forEach(function (k, i) {
+        if (!k || (k === "floor" && plan.used[i])) return;
+        counts[k]++;
+        const sd = plan.sides[i];
+        if (k === "corner" && (sd.up ? 1 : 0) + (sd.down ? 1 : 0) + (sd.left ? 1 : 0) + (sd.right ? 1 : 0) >= 3) counts.wall++;
+      });
+      return counts;
+    }
+    let kitBusy = false;
+    el("kitGo").addEventListener("click", async function () {
+      if (kitBusy) return;
+      kitBusy = true; el("kitGo").disabled = true;
+      const heroes = forgeLoadHeroes(), maps = mtMaps();
+      const pickedHeroes = Array.from(el("kitHeroes").querySelectorAll("input:checked")).map(function (b) { return heroes[Number(b.value)]; }).filter(Boolean);
+      const pickedMaps = Array.from(el("kitMaps").querySelectorAll("input:checked")).map(function (b) { return maps[Number(b.value)]; }).filter(Boolean);
+      const players = pickedHeroes.length || (heroes.length ? 0 : 4);
+      // the fights happen one after another, so tiles and monster tokens are reused: keep the MOST any one map needs
+      const tiles = {}, monsters = {};
+      for (const m of pickedMaps) {
+        const counts = kitTiles(mtPlan(m.map));
+        for (const k in counts) tiles[k] = Math.max(tiles[k] || 0, counts[k]);
+        const here = {};
+        for (const t of Array.isArray(m.map.tokens) ? m.map.tokens : []) {
+          if (!t || t.side !== "monster") continue;
+          const name = String(t.monster || t.name || "Monster").slice(0, 40);
+          here[name] = here[name] || { count: 0, size: Math.max(1, Math.min(4, Number(t.size) || 1)) };
+          here[name].count++;
+        }
+        for (const n in here) monsters[n] = { count: Math.max(monsters[n] ? monsters[n].count : 0, here[n].count), size: here[n].size };
+      }
+      // the list: one line per thing, with how to build it (for the estimate) and how to open it in its maker
+      const items = [];
+      const tileLabel = { floor2: ["⬜ Floor tile, 2 × 2", "floor", 2], floor: ["⬜ Floor tile, 1 × 1", "floor", 1], wall: ["🧱 Wall tile", "wall", 1], corner: ["📐 Corner tile", "corner", 1], corridor: ["↕️ Corridor tile", "corridor", 1], door: ["🚪 Door tile", "door", 1] };
+      for (const h of pickedHeroes) items.push({ key: "hero:" + h.name, label: "🧙 " + h.name + " (mini)", count: 1,
+        build: function () { return forgeBuild(forgeHeroRecipe(h).shapes, Object.assign(settingsNow(), { size: 32, base: true, keychain: false, magnet: false, plaque: false, puff: false, nameText: "" })).tris; },
+        make: function () { makeHeroMini(h); } });
+      for (const k of Object.keys(tileLabel)) if (tiles[k]) {
+        const [label, kind, sq] = tileLabel[k];
+        items.push({ key: "tile:" + k, label: label, count: tiles[k], build: function () { return forgeDungeonTile({ kind: kind, squares: sq, height: Number(el("tileHeight").value) || 22 }); },
+          make: function () { el("tileKind").value = kind; el("tileSquares").value = String(sq); el("tileBtn").click(); } });
+      }
+      for (const n of Object.keys(monsters).sort()) {
+        const word = n.replace(/[^A-Za-z]/g, "").slice(0, 6).toUpperCase() || "MON", across = Math.min(50, 25 * monsters[n].size);
+        items.push({ key: "mon:" + n, label: "👹 " + n + " token", count: monsters[n].count, build: function () { return forgeGameCoin(word, { size: across }); },
+          make: function () { el("mintText").value = word; el("mintSize").value = String(across); el("mintBtn").click(); } });
+      }
+      if (el("kitDice").checked) items.push({ key: "d20", label: "🎲 d20", count: players + 1, build: function () { return forgeDie({ sides: 20, size: 20 }); },
+        make: function () { el("diceSides").value = "20"; el("diceSize").value = "20"; el("diceBtn").click(); } });
+      const coins = Math.max(0, Math.min(20, Math.round(Number(el("kitCoins").value) || 0))) * players;
+      if (coins) items.push({ key: "coin", label: "🪙 Gold coin", count: coins, build: function () { return forgeGameCoin("1", { size: 22 }); },
+        make: function () { el("mintText").value = "1"; el("mintSize").value = "22"; el("mintBtn").click(); } });
+      const clips = players + Object.keys(monsters).length;
+      if (el("kitClips").checked && clips) items.push({ key: "clip", label: "🎯 Initiative clip (numbered 1 to " + clips + ")", count: clips, build: function () { return forgeInitClip("1", { size: 22 }); },
+        make: function () { el("clipText").value = "1"; el("clipBtn").click(); } });
+      // build one of each, a little at a time so the page doesn't freeze, and add up the plastic
+      const box = el("kitList"); box.textContent = "";
+      let grams = 0, fast = 0, slow = 0, n = 0;
+      for (const it of items) {
+        n++;
+        el("kitTotal").textContent = "📦 Working it out… " + n + " of " + items.length;
+        await new Promise(function (r) { setTimeout(r, 0); });
+        let g = { grams: 0, fast: 0, slow: 0 };
+        try { g = kitGuess(it.build()); } catch (e) { /* leave it at 0 */ }
+        it.grams = g.grams * it.count;
+        grams += it.grams; fast += g.fast * it.count; slow += g.slow * it.count;
+      }
+      const done = kitDone();
+      for (const it of items) {
+        const row = document.createElement("div"); row.className = "queue-row" + (done[it.key] ? " done" : "");
+        const tickBox = document.createElement("input"); tickBox.type = "checkbox"; tickBox.checked = Boolean(done[it.key]); tickBox.setAttribute("aria-label", "Printed: " + it.label);
+        tickBox.addEventListener("change", function () { const d = kitDone(); if (tickBox.checked) d[it.key] = true; else delete d[it.key]; try { localStorage.setItem("printForgeKit", JSON.stringify(d)); } catch (e) { /* fine */ } row.classList.toggle("done", tickBox.checked); });
+        const text = document.createElement("span"); text.textContent = it.count + " × " + it.label + (it.grams ? " · about " + it.grams + " g" : "");
+        const make = document.createElement("button"); make.type = "button"; make.className = "btn ghost small"; make.textContent = "🔨 Make it";
+        make.addEventListener("click", it.make);
+        row.append(tickBox, text, make); box.append(row);
+      }
+      el("kitTotal").textContent = items.length ? "📦 " + items.reduce(function (a, it) { return a + it.count; }, 0) + " things to print · about " + grams + " g of plastic · roughly " + printTime(fast) + " to " + printTime(slow) + " of printing." + (pickedMaps.length > 1 ? " Tiles and monster tokens are counted for the biggest fight, since you reuse them." : "")
+        : "Nothing to print: tick some heroes, maps or extras.";
+      kitBusy = false; el("kitGo").disabled = false;
+    });
+    kitFill();
     // 🧩 the puzzle maker
     el("puzzleBtn").addEventListener("click", function () {
       for (const id of MAKER_SWITCHES) el(id).checked = id === "puzzleOn";
