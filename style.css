@@ -455,3 +455,7 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
 .paint-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .paint-row { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; border-radius: 999px; background: rgba(127,127,127,0.1); }
 .paint-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(0,0,0,0.4); }
+
+/* 🖌️ Mini Painter paint pots */
+.mini-pot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(0,0,0,.35); cursor: pointer; padding: 0; }
+.mini-pot.on { outline: 3px solid var(--accent, #ff9a3d); outline-offset: 2px; }

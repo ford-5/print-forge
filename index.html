@@ -87,6 +87,13 @@
         <button class="btn ghost small" id="paintGuideBtn" title="A page to print: which color goes on which part">🖨️ Paint guide</button>
         <input id="turn" type="range" min="0" max="360" value="20" aria-label="Turn the model">
       </div>
+      <!-- 🖌️ MINI PAINTER (from App Master Apps): pick a paint pot, then tap a part of the model to paint it -->
+      <div class="addbar" id="miniPaintBar">
+        <label class="check paint-check"><input type="checkbox" id="miniPaint"> 🖌️ Paint it: tap a part</label>
+        <span id="miniPots" class="addbar hidden" style="margin: 0;"></span>
+        <button class="btn ghost small hidden" id="miniUndo" type="button">↩ Undo</button>
+        <button class="btn ghost small hidden" id="miniClear" type="button">🧽 Wash it off</button>
+      </div>
       <p id="sizeInfo" class="info"></p>
       <p id="printGuess" class="info print-guess"></p>
       <button class="btn big" id="downloadBtn">⬇ Download STL file</button>
@@ -591,7 +598,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-25.2";
+    const PF_VERSION = "2026-12-25.3";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -1708,6 +1715,7 @@
       });
       if (best < 0) return;
       if (bestD > 3) { el("forgeStatus").textContent = "🔎 That's the stand or an extra (not a shape)"; return; }
+      if (el("miniPaint").checked) { paintPart(best); return; }   // 🖌️ Mini Painter: paint it instead of finding it
       el("shapeSearch").value = "";
       tuneIndex = best;   // 🎚️ ready in the fine tuner
       showTab("shapes");
@@ -1720,6 +1728,64 @@
       const sh = shapes[best];
       el("forgeStatus").textContent = "🔎 Shape #" + (best + 1) + ": " + (sh.name || KIND_NAMES[sh.kind]);
     }
+
+    // 🖌️ MINI PAINTER: paint pots (the colors, plus 🖌️ my own paints), tap a part to paint it.
+    let miniPot = "red";
+    const miniUndo = [];   // [{ index, was }]
+    function drawMiniPots() {
+      const box = el("miniPots");
+      box.innerHTML = "";
+      const pots = PART_COLORS.map(function (c) { return { key: c.key, name: c.name, rgb: c.rgb }; })
+        .concat(myPaints().map(function (m) { return { key: "my:" + m.id, name: "🖌️ " + m.name, rgb: hexRgb(m.hex) }; }));
+      if (!pots.some(function (p) { return p.key === miniPot; })) miniPot = pots[0].key;
+      for (const pot of pots) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "mini-pot" + (pot.key === miniPot ? " on" : "");
+        b.style.background = "rgb(" + pot.rgb.join(",") + ")";
+        b.title = pot.name;
+        b.setAttribute("aria-label", "Paint " + pot.name);
+        b.addEventListener("click", function () { miniPot = pot.key; drawMiniPots(); });
+        box.append(b);
+      }
+    }
+    function paintPart(index) {
+      const sh = shapes[index];
+      if (!sh || !colorByKey(miniPot)) return;
+      miniUndo.push({ index: index, was: sh.color || "" });
+      if (miniUndo.length > 50) miniUndo.shift();
+      sh.color = miniPot;
+      el("colorParts").checked = true;
+      paintModel();
+      draw();
+      drawShapeList();
+      el("miniUndo").classList.remove("hidden");
+      el("forgeStatus").textContent = "🖌️ Painted " + (sh.name || KIND_NAMES[sh.kind] || "a part") + " " + colorByKey(miniPot).name.replace(/^🖌️ /, "").toLowerCase() + ". Tap another part!";
+    }
+    el("miniPaint").addEventListener("change", function () {
+      const on = el("miniPaint").checked;
+      for (const id of ["miniPots", "miniClear"]) el(id).classList.toggle("hidden", !on);
+      el("miniUndo").classList.toggle("hidden", !on || !miniUndo.length);
+      if (on) {
+        drawMiniPots();
+        if (!el("colorParts").checked) { el("colorParts").checked = true; paintModel(); draw(); }
+        el("forgeStatus").textContent = "🖌️ Pick a paint pot, then tap a part of the model";
+      } else el("forgeStatus").textContent = "✓ Ready · drag to turn · tap a part to find it";
+    });
+    el("miniUndo").addEventListener("click", function () {
+      const last = miniUndo.pop();
+      if (last && shapes[last.index]) {
+        if (last.was) shapes[last.index].color = last.was; else delete shapes[last.index].color;
+        paintModel(); draw(); drawShapeList();
+      }
+      el("miniUndo").classList.toggle("hidden", !miniUndo.length);
+    });
+    el("miniClear").addEventListener("click", function () {
+      shapes.forEach(function (s, i) { if (s.color) miniUndo.push({ index: i, was: s.color }); delete s.color; });
+      paintModel(); draw(); drawShapeList();
+      el("miniUndo").classList.toggle("hidden", !miniUndo.length);
+      el("forgeStatus").textContent = "🧽 All the paint is washed off";
+    });
 
     function download() {
       if (!model.length) return;
