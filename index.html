@@ -258,6 +258,32 @@
           <p class="info" id="blockCount" role="status"></p>
           <div id="blockParts" class="addbar"></div>
         </details>
+        <!-- 📄 PAPER CRAFT MAKER (from App Master Apps): a fold-and-glue paper pattern of a simple shape, printed at real size -->
+        <details id="paperBox" class="draw-box">
+          <summary>📄 Or make a paper model</summary>
+          <p class="hint">No printer filament needed! Pick a shape, print the pattern on paper (or card), cut around the outside, fold on the dotted lines and glue the grey tabs.</p>
+          <div class="addbar">
+            <label class="hint">Shape <select id="paperShape">
+              <option value="cube">🧊 Cube</option>
+              <option value="box">📦 Box</option>
+              <option value="pyramid">🔺 Pyramid</option>
+              <option value="tent">⛺ Tent (roof)</option>
+              <option value="house">🏠 House</option>
+            </select></label>
+            <label class="hint" id="paperWRow">Wide <input id="paperW" type="number" min="15" max="120" value="50" style="width: 60px;"> mm</label>
+            <label class="hint" id="paperDRow">Deep <input id="paperD" type="number" min="15" max="120" value="40" style="width: 60px;"> mm</label>
+            <label class="hint" id="paperHRow">Tall <input id="paperH" type="number" min="15" max="120" value="40" style="width: 60px;"> mm</label>
+          </div>
+          <div class="addbar">
+            <label class="hint">Color <input id="paperColor" type="color" value="#ffd27a"></label>
+            <label class="hint">On the front <input id="paperFace" type="text" maxlength="12" placeholder="🙂 or a name" style="width: 120px;"></label>
+          </div>
+          <div id="paperPreview" style="background: #fff; border-radius: 8px; padding: 6px; max-width: 420px;"></div>
+          <p class="info" id="paperFit" role="status"></p>
+          <div class="addbar">
+            <button class="btn small" id="paperPrint" type="button">🖨️ Print the paper pattern</button>
+          </div>
+        </details>
         <details id="medalBox" class="draw-box">
           <summary>🏅 Or make a medal</summary>
           <p class="hint">A medal for something you did: a game you won, a goal you reached, a quiz you aced. The words stand up from the medal, with a hole for a ribbon. Prints flat, no supports.</p>
@@ -565,7 +591,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-25.1";
+    const PF_VERSION = "2026-12-25.2";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -2281,6 +2307,139 @@
     el("clipBtn").addEventListener("click", makeClip);
     // 🎲 the dice maker
     const MAKER_SWITCHES = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    // 📄 PAPER CRAFT MAKER: works out the flat pattern ("net") of a shape in millimetres and
+    // draws it as SVG: coloured faces, dotted fold lines, grey glue tabs. Printed at real size.
+    const PAPER_SHEET = { w: 190, h: 270 };   // what fits on A4 or Letter with margins
+    function paperNet(kind, W, D, H) {
+      const faces = [], tabs = [];   // faces: { pts, front }, tabs: [p1, p2, awayFrom]
+      const rect = function (x, y, w, h) { return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; };
+      const center = function (pts) { return pts.reduce(function (a, p) { return [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length]; }, [0, 0]); };
+      const tab = function (face, i) { const p = face.pts; tabs.push([p[i], p[(i + 1) % p.length], center(p)]); };
+      if (kind === "cube" || kind === "box") {
+        if (kind === "cube") { D = W; H = W; }
+        const top = { pts: rect(D, 0, W, D) }, front = { pts: rect(D, D, W, H), front: true }, bottom = { pts: rect(D, D + H, W, D) },
+          back = { pts: rect(D, 2 * D + H, W, H) }, left = { pts: rect(0, D, D, H) }, right = { pts: rect(D + W, D, D, H) };
+        faces.push(top, front, bottom, back, left, right);
+        tab(left, 0); tab(left, 2); tab(right, 0); tab(right, 2); tab(back, 1); tab(back, 3); tab(back, 2);
+      } else if (kind === "pyramid") {
+        const S = W, slant = Math.sqrt(H * H + (S / 2) * (S / 2));
+        const o = slant, base = { pts: rect(o, o, S, S) };
+        const up = { pts: [[o, o], [o + S / 2, 0], [o + S, o]], front: true };
+        const rt = { pts: [[o + S, o], [o + S + slant, o + S / 2], [o + S, o + S]] };
+        const dn = { pts: [[o + S, o + S], [o + S / 2, o + S + slant], [o, o + S]] };
+        const lf = { pts: [[o, o + S], [o - slant, o + S / 2], [o, o]] };
+        faces.push(base, up, rt, dn, lf);
+        tab(up, 1); tab(rt, 1); tab(dn, 1); tab(lf, 1);
+      } else {   // tent, or a house (a box with a tent roof on it)
+        const S = W, L = D, th = S * Math.sqrt(3) / 2;   // equal-sided triangle ends
+        if (kind === "tent") {
+          const r1 = { pts: rect(th, 0, L, S) }, r2 = { pts: rect(th, S, L, S), front: true }, r3 = { pts: rect(th, 2 * S, L, S) };
+          const t1 = { pts: [[th, S], [0, 1.5 * S], [th, 2 * S]] }, t2 = { pts: [[th + L, 2 * S], [2 * th + L, 1.5 * S], [th + L, S]] };
+          faces.push(r1, r2, r3, t1, t2);
+          tab(r3, 2); tab(t1, 0); tab(t1, 1); tab(t2, 0); tab(t2, 1);
+        } else {
+          // walls in a row (front, side, back, side), roof triangles on the front and back walls, roof panels separate
+          const x = [0, W, W + D, 2 * W + D, 2 * W + 2 * D], roofH = W / 2;
+          const y0 = roofH;
+          const walls = [{ pts: rect(x[0], y0, W, H), front: true }, { pts: rect(x[1], y0, D, H) }, { pts: rect(x[2], y0, W, H) }, { pts: rect(x[3], y0, D, H) }];
+          const g1 = { pts: [[x[0], y0], [x[0] + W / 2, 0], [x[1], y0]] }, g2 = { pts: [[x[2], y0], [x[2] + W / 2, 0], [x[3], y0]] };
+          const slope = Math.sqrt(roofH * roofH + (W / 2) * (W / 2)) + 4;   // a little overhang
+          const roof1 = { pts: rect(0, y0 + H + 14, D + 8, slope) }, roof2 = { pts: rect(0, y0 + H + 14 + slope, D + 8, slope) };
+          faces.push(walls[0], walls[1], walls[2], walls[3], g1, g2, roof1, roof2);
+          tab(walls[3], 1); tab(g1, 0); tab(g1, 1); tab(g2, 0); tab(g2, 1);
+          for (const w of walls) tab(w, 2);
+        }
+      }
+      return { faces: faces, tabs: tabs };
+    }
+    function paperTabShape(p1, p2, away) {
+      const dx = p2[0] - p1[0], dy = p2[1] - p1[1], len = Math.hypot(dx, dy) || 1;
+      let nx = -dy / len, ny = dx / len;
+      const mid = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+      if ((mid[0] - away[0]) * nx + (mid[1] - away[1]) * ny < 0) { nx = -nx; ny = -ny; }   // point away from its face
+      const depth = Math.min(7, len * 0.3), inset = Math.min(depth, len * 0.25);
+      const ux = dx / len, uy = dy / len;
+      return [p1, [p1[0] + ux * inset + nx * depth, p1[1] + uy * inset + ny * depth], [p2[0] - ux * inset + nx * depth, p2[1] - uy * inset + ny * depth], p2];
+    }
+    function paperSvg(forPrint) {
+      const kind = el("paperShape").value;
+      const num = function (id) { return Math.min(Math.max(Number(el(id).value) || 40, 15), 120); };
+      const net = paperNet(kind, num("paperW"), num("paperD"), num("paperH"));
+      const shapes = net.tabs.map(function (t) { return paperTabShape(t[0], t[1], t[2]); });
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const poly of net.faces.map(function (f) { return f.pts; }).concat(shapes)) for (const p of poly) {
+        minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]); maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]);
+      }
+      const w = maxX - minX + 4, h = maxY - minY + 4;
+      const NS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("viewBox", (minX - 2) + " " + (minY - 2) + " " + w + " " + h);
+      if (forPrint) { svg.setAttribute("width", w + "mm"); svg.setAttribute("height", h + "mm"); }
+      else { svg.setAttribute("width", "100%"); svg.style.maxHeight = "360px"; }
+      const poly = function (pts, fill, stroke, dash) {
+        const p = document.createElementNS(NS, "polygon");
+        p.setAttribute("points", pts.map(function (q) { return q[0].toFixed(2) + "," + q[1].toFixed(2); }).join(" "));
+        p.setAttribute("fill", fill); p.setAttribute("stroke", stroke); p.setAttribute("stroke-width", "0.35");
+        if (dash) p.setAttribute("stroke-dasharray", dash);
+        svg.append(p);
+        return p;
+      };
+      const color = /^#[0-9a-f]{6}$/i.test(el("paperColor").value) ? el("paperColor").value : "#ffd27a";
+      for (const t of shapes) poly(t, "#d6d6d6", "#555");
+      for (const f of net.faces) poly(f.pts, color, "#333", "1.5,1.2");   // fold lines are dotted; the outside is cut anyway
+      const words = String(el("paperFace").value || "").slice(0, 12);
+      const front = net.faces.find(function (f) { return f.front; });
+      if (words && front) {
+        const c = front.pts.reduce(function (a, p) { return [a[0] + p[0] / front.pts.length, a[1] + p[1] / front.pts.length]; }, [0, 0]);
+        const xs = front.pts.map(function (p) { return p[0]; }), span = Math.max.apply(null, xs) - Math.min.apply(null, xs);
+        const text = document.createElementNS(NS, "text");
+        text.setAttribute("x", c[0]); text.setAttribute("y", c[1]);
+        text.setAttribute("text-anchor", "middle"); text.setAttribute("dominant-baseline", "middle");
+        text.setAttribute("font-size", Math.max(4, Math.min(span / Math.max(words.length, 2) * 1.4, 22)));
+        text.setAttribute("font-family", "system-ui, sans-serif");
+        text.textContent = words;   // plain text only
+        svg.append(text);
+      }
+      return { svg: svg, w: w, h: h };
+    }
+    function drawPaper() {
+      const kind = el("paperShape").value;
+      el("paperDRow").classList.toggle("hidden", kind === "cube" || kind === "pyramid");
+      el("paperHRow").classList.toggle("hidden", kind === "cube" || kind === "tent");
+      el("paperWRow").firstChild.textContent = kind === "cube" ? "Each side " : kind === "tent" ? "Roof side " : "Wide ";
+      el("paperDRow").firstChild.textContent = kind === "tent" ? "Long " : "Deep ";
+      const made = paperSvg(false);
+      el("paperPreview").innerHTML = "";
+      el("paperPreview").append(made.svg);
+      const fits = (made.w <= PAPER_SHEET.w && made.h <= PAPER_SHEET.h) || (made.h <= PAPER_SHEET.w && made.w <= PAPER_SHEET.h);
+      el("paperFit").textContent = "📏 The pattern is " + Math.round(made.w) + " × " + Math.round(made.h) + " mm. " +
+        (fits ? "✅ It fits on one sheet of paper." : "⚠️ Too big for one sheet: make it a bit smaller.");
+      el("paperPrint").disabled = !fits;
+    }
+    function printPaper() {
+      const made = paperSvg(true);
+      const win = window.open("", "_blank");
+      if (!win) { alert("Your browser blocked the new window. Allow pop-ups for Print Forge and try again."); return; }
+      const doc = win.document;
+      doc.title = "Paper model pattern";
+      const style = doc.createElement("style");
+      const landscape = made.w > made.h && made.w > PAPER_SHEET.w;
+      style.textContent = "body{font-family:system-ui,sans-serif;margin:10mm;color:#222}p{margin:0 0 4mm;font-size:12px}" +
+        "@page{size:" + (landscape ? "landscape" : "portrait") + ";margin:8mm}@media print{button,.tip{display:none}}";
+      doc.head.append(style);
+      const tip = doc.createElement("p");
+      tip.className = "tip";
+      tip.textContent = "✂️ Cut around the outside · fold on the dotted lines · glue the grey tabs. Print at 100% size (not 'fit to page').";
+      const go = doc.createElement("button");
+      go.textContent = "🖨️ Print";
+      go.addEventListener("click", function () { win.print(); });
+      doc.body.append(tip, go, doc.importNode(made.svg, true));
+    }
+    for (const id of ["paperShape", "paperW", "paperD", "paperH", "paperColor", "paperFace"]) el(id).addEventListener("input", drawPaper);
+    el("paperShape").addEventListener("change", drawPaper);
+    el("paperPrint").addEventListener("click", printPaper);
+    drawPaper();
+
     // 🧱 BLOCK BUILDER: a 10 × 10 grid, 8 layers high, kept in this browser
     const BLOCK_N = 10, BLOCK_LAYERS = 8;
     const BLOCK_COLORS = [["#d9363e", "red"], ["#f28c28", "orange"], ["#f5cd2f", "yellow"], ["#4aa84a", "green"], ["#2f6fd1", "blue"], ["#f2f2f2", "white"], ["#3b3b3b", "black"], ["#9b6b43", "brown"]];
