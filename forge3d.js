@@ -2079,6 +2079,59 @@ function forgeDungeonTile(options) {
   return forgeDropSpecks(forgeSurfaceNets(values, nx, nx, nz, origin, cell));
 }
 
+// 🧱 BLOCK BUILDER (from App Master Apps): toy-brick blocks stacked on a grid, printed as one model.
+// grid[(k * ny + j) * nx + i] is a color (or "") for the block at column i, row j (0 = front), layer k (0 = bottom).
+// Each block is 8 mm square and 9.6 mm tall (the usual toy-brick size); a round stud sits on every block with
+// nothing on top. Built as a distance field (inside < 0) over the nearby blocks only, then turned into triangles.
+function forgeBlocks(grid, nx, ny, nz, options) {
+  const P = 8, H = 9.6, studR = 2.4, studH = options && options.studs === false ? 0 : 1.7;
+  const filled = function (i, j, k) { return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && !!grid[(k * ny + j) * nx + i]; };
+  // the lowest layer with a block in it sits on the table
+  let lowK = -1;
+  for (let n = 0; n < grid.length; n++) if (grid[n]) { lowK = Math.floor(n / (nx * ny)); break; }
+  if (lowK < 0) return [];
+  const W = nx * P, D = ny * P, T = (nz - lowK) * H + studH;
+  const field = function (x, y, z) {
+    x += W / 2; y += D / 2; z += lowK * H;     // centered on the table
+    const ci = Math.floor(x / P), cj = Math.floor(y / P), ck = Math.floor(z / H);
+    let d = 3;
+    for (let k = ck - 1; k <= ck + 1; k++) for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+      if (!filled(i, j, k)) continue;
+      const bx = Math.max(i * P - x, x - (i + 1) * P), by = Math.max(j * P - y, y - (j + 1) * P), bz = Math.max(k * H - z, z - (k + 1) * H);
+      d = Math.min(d, Math.max(bx, by, bz));
+      if (studH && !filled(i, j, k + 1)) {
+        const stud = Math.max(Math.hypot(x - (i + 0.5) * P, y - (j + 0.5) * P) - studR, (k + 1) * H - 0.5 - z, z - ((k + 1) * H + studH));
+        d = Math.min(d, stud);
+      }
+    }
+    return d;
+  };
+  const cell = Math.max(0.4, Math.max(W, D, T) / 150);
+  const origin = [-W / 2 - cell * 2, -D / 2 - cell * 2, -cell * 2];
+  const cx = Math.ceil((W + cell * 4) / cell) + 1, cy = Math.ceil((D + cell * 4) / cell) + 1, cz = Math.ceil((T + cell * 4) / cell) + 1;
+  const values = new Float32Array(cx * cy * cz);
+  let n = 0;
+  for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) values[n++] = field(origin[0] + i * cell, origin[1] + j * cell, origin[2] + k * cell);
+  return forgeDropSpecks(forgeSurfaceNets(values, cx, cy, cz, origin, cell));
+}
+// The parts list for building it with real toy bricks: in every layer, runs of the same color along a row are
+// cut into 1×4, 1×3, 1×2 and 1×1 bricks (a simple, honest count, not the fewest possible bricks).
+function forgeBlockParts(grid, nx, ny, nz) {
+  const parts = {};
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) {
+    let i = 0;
+    while (i < nx) {
+      const c = grid[(k * ny + j) * nx + i];
+      if (!c) { i++; continue; }
+      let run = 1;
+      while (i + run < nx && grid[(k * ny + j) * nx + i + run] === c) run++;
+      i += run;
+      for (const len of [4, 3, 2, 1]) while (run >= len) { run -= len; const key = c + "|" + len; parts[key] = (parts[key] || 0) + 1; }
+    }
+  }
+  return parts;
+}
+
 // 🧩 PUZZLE MAKER: a flat jigsaw puzzle with real interlocking tabs, printed already cut apart.
 // The front photo (dark parts raised) or a word is pressed into the top. Each piece is "its grid square,
 // plus its own tabs, minus the tabs of its neighbours"; every piece is shrunk a little so there is a gap to pull them apart.

@@ -230,6 +230,34 @@
             <label class="check"><input type="checkbox" id="boxOn"> Box maker on</label>
           </div>
         </details>
+        <!-- 🧱 BLOCK BUILDER (from App Master Apps): stack toy-brick blocks layer by layer, then print it or get a parts list -->
+        <details id="blockBox" class="draw-box">
+          <summary>🧱 Or build with blocks</summary>
+          <p class="hint">Pick a layer, then tap squares to put blocks on it (the layer under it shows faintly, so you can stack). Each block gets a round bump on top, like toy bricks. Print it as one model, or build it for real with the parts list.</p>
+          <div class="addbar" id="blockExamples"></div>
+          <div class="addbar">
+            <label class="hint">Layer <select id="blockLayer"></select></label>
+            <button class="btn ghost small" id="blockUp" type="button">⬆️ Up</button>
+            <button class="btn ghost small" id="blockDown" type="button">⬇️ Down</button>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start;">
+            <canvas id="blockPad" width="300" height="300" aria-label="Block grid for this layer" style="width: 100%; max-width: 300px; aspect-ratio: 1; touch-action: none; cursor: crosshair; border-radius: 8px; background: #fff;"></canvas>
+            <canvas id="blockView" width="300" height="300" aria-label="Your build from the side" style="width: 100%; max-width: 300px; aspect-ratio: 1; border-radius: 8px; background: #2b2233;"></canvas>
+          </div>
+          <div class="addbar">
+            <span id="blockColors" class="addbar" style="margin: 0;"></span>
+            <button class="btn ghost small" id="blockErase" type="button">🧽 Eraser</button>
+            <button class="btn ghost small" id="blockFill" type="button">🪣 Fill layer</button>
+            <button class="btn ghost small" id="blockClear" type="button">🗑 Clear all</button>
+          </div>
+          <div class="addbar">
+            <label class="check"><input type="checkbox" id="blockStuds" checked> Bumps on top</label>
+            <button class="btn small" id="blockBtn">🧱 Make it 3D</button>
+            <label class="check"><input type="checkbox" id="blockOn"> Block builder on</label>
+          </div>
+          <p class="info" id="blockCount" role="status"></p>
+          <div id="blockParts" class="addbar"></div>
+        </details>
         <details id="medalBox" class="draw-box">
           <summary>🏅 Or make a medal</summary>
           <p class="hint">A medal for something you did: a game you won, a goal you reached, a quiz you aced. The words stand up from the medal, with a hole for a ribbon. Prints flat, no supports.</p>
@@ -537,7 +565,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-13.4";
+    const PF_VERSION = "2026-12-25.1";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -988,7 +1016,7 @@
     // 🆕 START FROM SCRATCH: an empty table with one ball to build from (↩ Undo brings the old model back)
     el("scratchBtn").addEventListener("click", function () {
       if (shapes.length > 1 && !confirm("Clear this model and start from scratch? (↩ Undo brings it back.)")) return;
-      for (const id of ["pixelOn", "boxOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque", "puff"]) if (el(id)) el(id).checked = false;
+      for (const id of ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque", "puff"]) if (el(id)) el(id).checked = false;
       shapes = [forgeShape("ball", [0, 0, 10], [20, 20, 20])];
       tuneIndex = 0;
       wishName = "my-model";
@@ -1229,7 +1257,11 @@
       rememberShapes();
       let result;
       try {
-        if (el("boxOn").checked && !["pixelOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id).checked; })) {
+        if (el("blockOn").checked) {
+          const started = Date.now();
+          result = { tris: forgeBlocks(blockGrid, BLOCK_N, BLOCK_N, BLOCK_LAYERS, { studs: el("blockStuds").checked }), seconds: 0 };
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("boxOn").checked && !["pixelOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id).checked; })) {
           const started = Date.now();
           const made = forgeBox(boxOptions());
           result = { tris: made.tris, seconds: (Date.now() - started) / 1000 };
@@ -1522,7 +1554,7 @@
     // 🔀 BEFORE / AFTER: build the same shapes again WITHOUT the photos, then spin both side by side
     let compareFrame = 0;
     function showCompareButton() {
-      const makers = ["pixelOn", "boxOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id) && el(id).checked; });
+      const makers = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id) && el(id).checked; });
       el("compareBtn").classList.toggle("hidden", !(photos.front || photos.side) || makers || !model.length);
     }
     function openCompare() {
@@ -2217,6 +2249,7 @@
       el("medalOn").checked = false;
       el("pixelOn").checked = false;
       el("boxOn").checked = false;
+      el("blockOn").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
       wishName = "coin-" + (el("mintText").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
@@ -2235,6 +2268,7 @@
       el("medalOn").checked = false;
       el("pixelOn").checked = false;
       el("boxOn").checked = false;
+      el("blockOn").checked = false;
       el("mint").checked = false;
       el("cookie").checked = false;
       el("plaque").checked = false;
@@ -2246,7 +2280,129 @@
     }
     el("clipBtn").addEventListener("click", makeClip);
     // 🎲 the dice maker
-    const MAKER_SWITCHES = ["pixelOn", "boxOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    const MAKER_SWITCHES = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    // 🧱 BLOCK BUILDER: a 10 × 10 grid, 8 layers high, kept in this browser
+    const BLOCK_N = 10, BLOCK_LAYERS = 8;
+    const BLOCK_COLORS = [["#d9363e", "red"], ["#f28c28", "orange"], ["#f5cd2f", "yellow"], ["#4aa84a", "green"], ["#2f6fd1", "blue"], ["#f2f2f2", "white"], ["#3b3b3b", "black"], ["#9b6b43", "brown"]];
+    let blockGrid = new Array(BLOCK_N * BLOCK_N * BLOCK_LAYERS).fill(""), blockLayer = 0, blockColor = BLOCK_COLORS[0][0], blockErasing = false, blockDown = false;
+    try { const saved = JSON.parse(localStorage.getItem("printForgeBlocks") || "null"); if (Array.isArray(saved) && saved.length === blockGrid.length) blockGrid = saved.map(function (c) { return BLOCK_COLORS.some(function (b) { return b[0] === c; }) ? c : ""; }); } catch (e) { /* start empty */ }
+    const blockIndex = function (i, j, k) { return (k * BLOCK_N + j) * BLOCK_N + i; };   // j = 0 is the front row (the bottom of the grid on screen)
+    function blockSave() { try { localStorage.setItem("printForgeBlocks", JSON.stringify(blockGrid)); } catch (e) { /* fine */ } }
+    function blockDraw() {
+      // the layer grid, seen from above: the front row is at the bottom
+      const c = el("blockPad"), g = c.getContext("2d"), s = c.width / BLOCK_N;
+      g.clearRect(0, 0, c.width, c.height);
+      for (let j = 0; j < BLOCK_N; j++) for (let i = 0; i < BLOCK_N; i++) {
+        const px = i * s, py = (BLOCK_N - 1 - j) * s;
+        const here = blockGrid[blockIndex(i, j, blockLayer)], below = blockLayer ? blockGrid[blockIndex(i, j, blockLayer - 1)] : "";
+        g.fillStyle = (i + j) % 2 ? "#f1eef8" : "#ffffff"; g.fillRect(px, py, s, s);
+        if (below && !here) { g.globalAlpha = 0.3; g.fillStyle = below; g.fillRect(px + 2, py + 2, s - 4, s - 4); g.globalAlpha = 1; }
+        if (here) {
+          g.fillStyle = here; g.fillRect(px + 1, py + 1, s - 2, s - 2);
+          g.strokeStyle = "rgba(0,0,0,0.25)"; g.lineWidth = 2; g.beginPath(); g.arc(px + s / 2, py + s / 2, s * 0.28, 0, Math.PI * 2); g.stroke();
+        }
+      }
+      // the whole build in a little 3D picture (drawn back to front so near blocks cover far ones)
+      const v = el("blockView"), h = v.getContext("2d");
+      h.fillStyle = "#2b2233"; h.fillRect(0, 0, v.width, v.height);
+      const a = 13, b = 7, up = 15, ox = v.width / 2, oy = v.height - 40;
+      const at = function (i, j, k) { return [ox + (i - j) * a, oy - (i + j) * b - k * up + BLOCK_N * b * 0.9]; };
+      h.strokeStyle = "rgba(255,255,255,0.15)"; h.lineWidth = 1;
+      for (let q = 0; q <= BLOCK_N; q++) {
+        let p0 = at(q, 0, 0), p1 = at(q, BLOCK_N, 0); h.beginPath(); h.moveTo(p0[0], p0[1]); h.lineTo(p1[0], p1[1]); h.stroke();
+        p0 = at(0, q, 0); p1 = at(BLOCK_N, q, 0); h.beginPath(); h.moveTo(p0[0], p0[1]); h.lineTo(p1[0], p1[1]); h.stroke();
+      }
+      const shade = function (hex, f) { const n = parseInt(hex.slice(1), 16); return "rgb(" + [n >> 16, (n >> 8) & 255, n & 255].map(function (x) { return Math.min(255, Math.round(x * f)); }).join(",") + ")"; };
+      const poly = function (pts, fill) { h.beginPath(); h.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) h.lineTo(p[0], p[1]); h.closePath(); h.fillStyle = fill; h.fill(); h.strokeStyle = "rgba(0,0,0,0.35)"; h.stroke(); };
+      for (let k = 0; k < BLOCK_LAYERS; k++) for (let sum = 2 * BLOCK_N - 2; sum >= 0; sum--) for (let i = Math.min(BLOCK_N - 1, sum); i >= 0 && sum - i < BLOCK_N; i--) {
+        const j = sum - i, col = blockGrid[blockIndex(i, j, k)];
+        if (!col) continue;
+        poly([at(i, j, k + 1), at(i + 1, j, k + 1), at(i + 1, j + 1, k + 1), at(i, j + 1, k + 1)], shade(col, 1));
+        poly([at(i, j, k), at(i + 1, j, k), at(i + 1, j, k + 1), at(i, j, k + 1)], shade(col, 0.8));
+        poly([at(i, j, k), at(i, j + 1, k), at(i, j + 1, k + 1), at(i, j, k + 1)], shade(col, 0.62));
+      }
+      // count + parts list
+      const total = blockGrid.filter(Boolean).length;
+      el("blockCount").textContent = total ? "🧱 " + total + " blocks · you're on layer " + (blockLayer + 1) + " of " + BLOCK_LAYERS + "."
+        : "No blocks yet: tap the grid, or start from an example.";
+      const parts = forgeBlockParts(blockGrid, BLOCK_N, BLOCK_N, BLOCK_LAYERS), box = el("blockParts");
+      box.textContent = "";
+      const keys = Object.keys(parts).sort(function (p, q) { return parts[q] - parts[p]; });
+      if (keys.length) { const t = document.createElement("strong"); t.textContent = "🧾 To build it with real toy bricks:"; box.append(t); }
+      for (const key of keys) {
+        const [hex, len] = key.split("|"), name = (BLOCK_COLORS.find(function (b) { return b[0] === hex; }) || ["", "?"])[1];
+        const chip = document.createElement("span"); chip.className = "chip"; chip.style.borderLeft = "10px solid " + hex;
+        chip.textContent = parts[key] + " × " + name + " 1×" + len;
+        box.append(chip);
+      }
+      blockSave();
+    }
+    function blockAt(e) {
+      const r = el("blockPad").getBoundingClientRect();
+      const i = Math.floor((e.clientX - r.left) / r.width * BLOCK_N), j = BLOCK_N - 1 - Math.floor((e.clientY - r.top) / r.height * BLOCK_N);
+      if (i < 0 || j < 0 || i >= BLOCK_N || j >= BLOCK_N) return;
+      blockGrid[blockIndex(i, j, blockLayer)] = blockErasing ? "" : blockColor;
+      blockDraw();
+    }
+    el("blockPad").addEventListener("pointerdown", function (e) { blockDown = true; el("blockPad").setPointerCapture(e.pointerId); blockAt(e); });
+    el("blockPad").addEventListener("pointermove", function (e) { if (blockDown) blockAt(e); });
+    el("blockPad").addEventListener("pointerup", function () { blockDown = false; if (el("blockOn").checked) rebuildSoon(); });
+    for (let k = 0; k < BLOCK_LAYERS; k++) { const o = document.createElement("option"); o.value = String(k); o.textContent = String(k + 1) + (k ? "" : " (bottom)"); el("blockLayer").append(o); }
+    function blockSetLayer(k) { blockLayer = Math.max(0, Math.min(BLOCK_LAYERS - 1, k)); el("blockLayer").value = String(blockLayer); blockDraw(); }
+    el("blockLayer").addEventListener("change", function () { blockSetLayer(Number(el("blockLayer").value)); });
+    el("blockUp").addEventListener("click", function () { blockSetLayer(blockLayer + 1); });
+    el("blockDown").addEventListener("click", function () { blockSetLayer(blockLayer - 1); });
+    for (const [hex, name] of BLOCK_COLORS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.title = name; b.setAttribute("aria-label", name); b.style.cssText = "width: 28px; height: 28px; border-radius: 7px; border: 2px solid var(--line); cursor: pointer; background:" + hex;
+      if (hex === blockColor) b.style.outline = "3px solid var(--orange)";
+      b.addEventListener("click", function () { blockColor = hex; blockErasing = false; el("blockErase").classList.remove("on"); for (const o of el("blockColors").children) o.style.outline = o === b ? "3px solid var(--orange)" : ""; });
+      el("blockColors").append(b);
+    }
+    el("blockErase").addEventListener("click", function () { blockErasing = !blockErasing; el("blockErase").classList.toggle("on", blockErasing); });
+    el("blockFill").addEventListener("click", function () { for (let j = 0; j < BLOCK_N; j++) for (let i = 0; i < BLOCK_N; i++) blockGrid[blockIndex(i, j, blockLayer)] = blockErasing ? "" : blockColor; blockDraw(); if (el("blockOn").checked) rebuildSoon(0); });
+    el("blockClear").addEventListener("click", function () { if (blockGrid.some(Boolean) && !confirm("Take away every block?")) return; blockGrid.fill(""); blockSetLayer(0); if (el("blockOn").checked) rebuildSoon(0); });
+    el("blockStuds").addEventListener("change", function () { if (el("blockOn").checked) rebuildSoon(0); });
+    el("blockOn").addEventListener("change", function () { if (el("blockOn").checked) for (const id of MAKER_SWITCHES) if (id !== "blockOn") el(id).checked = false; rebuildSoon(0); });
+    el("blockBtn").addEventListener("click", function () {
+      if (!blockGrid.some(Boolean)) { el("blockCount").textContent = "Put some blocks on the grid first!"; return; }
+      for (const id of MAKER_SWITCHES) el(id).checked = id === "blockOn";
+      wishName = "block-build";
+      el("wishNote").textContent = "🧱 Built your " + blockGrid.filter(Boolean).length + " blocks as one model. Untick \"Block builder on\" to go back to models.";
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    });
+    // examples: each one is a little function that places blocks (i = left to right, j = front to back, k = layer)
+    const BLOCK_EXAMPLES = {
+      "🏠 House": function (put) {
+        for (let k = 0; k < 3; k++) for (let i = 2; i <= 7; i++) for (let j = 2; j <= 7; j++) if (i === 2 || i === 7 || j === 2 || j === 7) put(i, j, k, "#f2f2f2");
+        for (const i of [4, 5]) { put(i, 2, 0, ""); put(i, 2, 1, ""); }   // the door
+        put(2, 4, 1, "#2f6fd1"); put(7, 4, 1, "#2f6fd1");                  // windows
+        for (let r = 0; r < 3; r++) for (let i = 2 + r; i <= 7 - r; i++) for (let j = 2; j <= 7; j++) put(i, j, 3 + r, "#d9363e");
+      },
+      "🗼 Tower": function (put) {
+        for (let k = 0; k < 7; k++) for (let i = 3; i <= 6; i++) for (let j = 3; j <= 6; j++) if (i === 3 || i === 6 || j === 3 || j === 6) put(i, j, k, k === 6 ? ((i + j) % 2 ? "#3b3b3b" : "") : "#9b6b43");
+        put(4, 3, 0, ""); put(5, 3, 0, "");
+      },
+      "🪜 Stairs": function (put) { for (let st = 0; st < 8; st++) for (let k = 0; k <= st; k++) for (let i = 2; i <= 5; i++) put(i, st + 1, k, ["#2f6fd1", "#4aa84a", "#f5cd2f", "#f28c28"][st % 4]); },
+      "🚗 Car": function (put) {
+        for (let i = 1; i <= 8; i++) for (let j = 3; j <= 6; j++) put(i, j, 1, "#2f6fd1");
+        for (let i = 3; i <= 6; i++) for (let j = 3; j <= 6; j++) put(i, j, 2, i === 6 ? "#f2f2f2" : "#2f6fd1");
+        for (const i of [2, 7]) for (const j of [3, 6]) put(i, j, 0, "#3b3b3b");
+      }
+    };
+    for (const name of Object.keys(BLOCK_EXAMPLES)) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = name;
+      b.addEventListener("click", function () {
+        if (blockGrid.some(Boolean) && !confirm("Swap your blocks for the " + name.replace(/^\S+\s/, "") + "?")) return;
+        blockGrid.fill("");
+        BLOCK_EXAMPLES[name](function (i, j, k, c) { blockGrid[blockIndex(i, j, k)] = c; });
+        blockSetLayer(0);
+        if (el("blockOn").checked) rebuildSoon(0);
+      });
+      el("blockExamples").append(b);
+    }
+    blockDraw();
     // 👾 the pixel art maker: a 16 × 16 grid (kept in this browser), any colored square stands up
     const PIXEL_SIZE = 16, PIXEL_COLORS = ["#1d1640", "#e0457b", "#ff9a3d", "#ffd36b", "#7cdf5a", "#13a88f", "#3ea8ff", "#a35dff"];
     let pixelGrid = new Array(PIXEL_SIZE * PIXEL_SIZE).fill(""), pixelColor = PIXEL_COLORS[1], pixelErasing = false, pixelDown = false;
@@ -2683,7 +2839,7 @@
     // 🔖 the stamp maker
     el("stampBtn").addEventListener("click", function () {
       el("stampOn").checked = true;
-      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn", "tileOn", "medalOn", "pixelOn", "boxOn"]) el(id).checked = false;
+      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn", "tileOn", "medalOn", "pixelOn", "boxOn", "blockOn"]) el(id).checked = false;
       const words = el("stampText").value.trim() || "HI";
       wishName = "stamp-" + (words.toLowerCase().replace(/[^a-z0-9]+/g, "") || "hi");
       el("wishNote").textContent = "🔖 Made a stamp that says \"" + words + "\" (flipped, so it prints the right way). Untick \"Stamp maker on\" to go back to models.";
