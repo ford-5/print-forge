@@ -85,6 +85,7 @@
         <button class="btn ghost small hidden" id="compareBtn" title="See the model from shapes only next to the one sculpted with your photo">🔀 Before / after</button>
         <button class="btn ghost small" id="turntableBtn" title="Full screen and slowly spinning: great for screen-recording a video">🎬 Turntable</button>
         <button class="btn ghost small" id="paintGuideBtn" title="A page to print: which color goes on which part">🖨️ Paint guide</button>
+        <button class="btn ghost small" id="miniTokenBtn" title="Save a picture of this model for the Dragon Table battle map">🐉 Make it a map token</button>
         <input id="turn" type="range" min="0" max="360" value="20" aria-label="Turn the model">
       </div>
       <!-- 🖌️ MINI PAINTER (from App Master Apps): pick a paint pot, then tap a part of the model to paint it -->
@@ -598,7 +599,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-25.3";
+    const PF_VERSION = "2026-12-26.1";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -3148,6 +3149,27 @@
                          "Use a tiny brush (or a toothpick) for eyes and small dots.", "When it's dry, a clear varnish keeps the paint from chipping."]) add("p", "✔ " + tip).className = "tip";
     }
     el("paintGuideBtn").addEventListener("click", openPaintGuide);
+    // 🐉 PAINTED MINIS → DRAGON TABLE: a small square picture of the model as it looks now (painted or not),
+    // kept in this browser under "paintedMinis". Dragon Table (same website) lets a map token wear it.
+    el("miniTokenBtn").addEventListener("click", function () {
+      if (!model.length) return;
+      const from = el("preview"), side = Math.min(from.width, from.height) * 0.8;
+      const pic = document.createElement("canvas");
+      pic.width = pic.height = 128;
+      pic.getContext("2d").drawImage(from, (from.width - side) / 2, (from.height - side) / 2, side, side, 0, 0, 128, 128);
+      let img = "";
+      try { img = pic.toDataURL("image/png"); } catch (error) { img = ""; }
+      if (!img) { el("forgeStatus").textContent = "⚠️ Couldn't take the picture"; return; }
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem("paintedMinis") || "[]"); if (!Array.isArray(list)) list = []; } catch (error) { list = []; }
+      let name = String(el("wish").value || wishName || "My mini").trim().replace(/^(a|an|the)\s+/i, "").slice(0, 40) || "My mini";
+      name = name.charAt(0).toUpperCase() + name.slice(1);
+      list.push({ id: "m" + Date.now().toString(36), name: name, img: img, when: new Date().toLocaleDateString() });
+      list = list.slice(-12);   // the newest 12
+      try { localStorage.setItem("paintedMinis", JSON.stringify(list)); }
+      catch (error) { el("forgeStatus").textContent = "⚠️ This browser is full: no room for the picture"; return; }
+      el("forgeStatus").textContent = "🐉 Saved \"" + name + "\" as a token! On Dragon Table's 🗺️ Map, tap a token → 🖌️ Painted mini.";
+    });
     el("paintAdd").addEventListener("click", function () {
       const name = el("paintName").value.trim().slice(0, 30);
       if (!name) { el("paintName").focus(); return; }
