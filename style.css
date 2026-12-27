@@ -495,3 +495,24 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
   .tabbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tab { flex: none; }
 }
+
+/* 🎲 game maker cards */
+.game-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 10px 0; }
+.game-card {
+  display: grid; gap: 2px; justify-items: center; padding: 10px 6px; cursor: pointer;
+  font: inherit; font-size: 0.82rem; font-weight: 600; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+}
+.game-card:hover { border-color: var(--orange); }
+.game-card span { font-size: 1.5rem; line-height: 1.2; }
+
+/* 🎨 multicolor */
+.color-list { display: grid; gap: 4px; margin: 8px 0; }
+#colorList { max-height: 260px; overflow: auto; }
+.color-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) minmax(0, 170px); gap: 8px; align-items: center; font-size: 0.88rem; }
+.color-row select { padding: 5px 8px; font-size: 0.88rem; }
+.color-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.no-split .addbar, .no-split .color-row:first-child, .no-split > .hint { display: none; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.tip-list p { margin: 8px 0; font-size: 0.9rem; }
+.tip-line a, .tip-list a { white-space: nowrap; }

@@ -51,7 +51,7 @@
 ## 5. Looks and colors
 39. ✅ BUILT · ⚡ **Color by part** in the preview (red dragon, gold crown).
 40. ✅ BUILT · ⚡ **Different looks for the 3D window**: blueprint, wood desk, outer space.
-41. 🔨 **Multi-color printing**: save each color as its own file for 2-color printers.
+41. ✅ BUILT · 🔨 **Multi-color printing**: the 🎨 Multicolor tab saves one 3MF file with every color as its own part. (Still to try: open it in Bambu Studio.)
 42. ✅ BUILT · ⚡ **Paint guide**: a printable page showing which color to paint each part.
 43. ✅ BUILT · ⚡ **Dark / light theme switch** button.
 
@@ -79,7 +79,7 @@ Claude's top picks to build first: **#3 My creations shelf**, **#11 Keychain but
 57. 🔨 **Puzzle maker**: cut a photo plaque into jigsaw pieces. ✅ BUILT (4–24 pieces, from the front photo or a word)
 58. ✅ BUILT · ⚡ **Model of the day**: a different ready-made wish on the start screen every day.
 59. ✅ BUILT · 🔨 **Stand designer**: pick a base shape (round, square, hex, a rock, a little hill).
-60. 🏗️ **Two-color keychains**: the name in one color, the plate in another (two files that fit together).
+60. ✅ BUILT (with the 🎨 Multicolor tab) · 🏗️ **Two-color keychains**: the name in one color, the plate in another (two files that fit together).
 61. ✅ BUILT · ⚡ **Print checklist**: a step-by-step list next to the download for first-time printer owners.
 62. 🔨 **Pose library**: wave, sit, fly, run for people and animals.
 63. ✅ BUILT (chess set) · 🔨 **Board-game pieces**: chess sets, checkers and game tokens from any recipe.

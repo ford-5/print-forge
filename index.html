@@ -110,7 +110,9 @@
       <nav class="tabbar" role="tablist" aria-label="Print Forge tools">
         <button class="tab active" role="tab" data-tab="ideas">✨ Ideas</button>
         <button class="tab" role="tab" data-tab="photo">📷 Photo &amp; makers</button>
+        <button class="tab" role="tab" data-tab="game">🎲 Game maker</button>
         <button class="tab" role="tab" data-tab="shapes">🔧 Shapes</button>
+        <button class="tab" role="tab" data-tab="colors">🎨 Multicolor</button>
         <button class="tab" role="tab" data-tab="measure">📏 Numbers &amp; layers</button>
         <button class="tab" role="tab" data-tab="settings">⚙️ Settings</button>
         <button class="tab" role="tab" data-tab="saved">📚 Saved</button>
@@ -152,55 +154,7 @@
             <canvas id="sideMask" class="hidden"></canvas>
           </label>
         </div>
-        <details id="mintBox" class="draw-box">
-          <summary>🪙 Or mint a game coin</summary>
-          <p class="hint">A round coin with a raised number or a short word on it (like 1, 5, 10, GOLD or a name). Print a handful to pay for things at game night!</p>
-          <div class="addbar">
-            <input type="text" id="mintText" maxlength="6" value="5" aria-label="What the coin says" class="shape-search" style="max-width: 140px; margin: 0;">
-            <label class="hint">Across <input type="number" id="mintSize" min="20" max="50" value="30" style="width: 64px;"> mm</label>
-            <button class="btn small" id="mintBtn">🪙 Mint it!</button>
-            <label class="check"><input type="checkbox" id="mint"> Coin maker on</label>
-          </div>
-        </details>
-        <details id="clipBox" class="draw-box">
-          <summary>🎯 Or make initiative clips</summary>
-          <p class="hint">Numbered clips that slide over the top of a GM screen, to show whose turn comes next. The number is on both sides (players see the front, the GM sees the back). Print one for each number, or a word like BOSS.</p>
-          <div class="addbar">
-            <input type="text" id="clipText" maxlength="4" value="1" aria-label="What the clip says" class="shape-search" style="max-width: 110px; margin: 0;">
-            <label class="hint">Screen thickness <input type="number" id="clipGap" min="1" max="8" step="0.5" value="2.5" style="width: 64px;"> mm</label>
-            <label class="hint">Wide <input type="number" id="clipSize" min="16" max="40" value="22" style="width: 64px;"> mm</label>
-            <button class="btn small" id="clipBtn">🎯 Make the clip</button>
-            <button class="btn ghost small" id="clipNextBtn" title="Make the next number">➕ Next number</button>
-            <label class="check"><input type="checkbox" id="clipOn"> Clip maker on</label>
-          </div>
-          <p class="hint">Tip: measure your screen with a ruler. Cardboard screens are about 2–3 mm; add half a millimetre so it slides on easily. It prints lying on its side, with no supports.</p>
-        </details>
-        <details id="diceBox" class="draw-box">
-          <summary>🎲 Or make game dice</summary>
-          <p class="hint">Real dice for game night, with the numbers carved into the faces. Opposite faces add up the same way as shop dice. On a d4, the number at the top corner is your roll.</p>
-          <div class="addbar">
-            <select id="diceSides" aria-label="Which die">
-              <option value="4">d4</option><option value="6">d6</option><option value="8">d8</option>
-              <option value="10">d10</option><option value="12">d12</option><option value="20" selected>d20</option>
-            </select>
-            <label class="hint">Size <input type="number" id="diceSize" min="12" max="40" value="20" style="width: 64px;"> mm</label>
-            <button class="btn small" id="diceBtn">🎲 Make the die</button>
-            <label class="check"><input type="checkbox" id="diceOn"> Dice maker on</label>
-          </div>
-          <!-- 🎲 DICE LAB (from App Master Apps): your own words and symbols on the faces, and a roll in 3D -->
-          <details id="diceLab">
-            <summary>🧪 Dice Lab: your own faces</summary>
-            <p class="hint">Change what each face says: a word (up to 4 letters), a symbol, or nothing for a blank face. Leave it as it is for normal numbers.</p>
-            <div class="addbar" id="diceIdeas"></div>
-            <div class="addbar" id="diceSymbols"></div>
-            <div class="addbar" id="diceFaces"></div>
-          </details>
-          <div class="addbar">
-            <button class="btn small" id="diceRoll" type="button">🎲 Roll it!</button>
-            <span id="diceResult" class="info" role="status"></span>
-          </div>
-          <p class="hint">Tip: fill the carved numbers with paint or a crayon, then wipe the face clean so they stand out.</p>
-        </details>
+        <p class="hint">🎲 Dice, coins, tiles, tokens and minis are in the <strong>Game maker</strong> tab.</p>
         <details id="pixelBox" class="draw-box">
           <summary>👾 Or make pixel art</summary>
           <p class="hint">Tap or drag on the grid to color squares. Every colored square stands up from a little plate: a magnet, or a keychain with the 🔑 loop.</p>
@@ -310,35 +264,6 @@
             <label class="check"><input type="checkbox" id="medalOn"> Medal maker on</label>
           </div>
           <p class="hint">Tip: pause the print where the words start and swap to a gold or second color.</p>
-        </details>
-        <details id="tileBox" class="draw-box">
-          <summary>🏰 Or make dungeon tiles and 🌲 outdoor terrain</summary>
-          <p class="hint">Floor squares on the 1-inch game grid, with stone walls, doors, corners and pillars. Print a few of each and push them together to build a 3D dungeon for your minis. 🌲 Outdoors (Terrain Forge): trees, rocks, a hill, a fence, and a river with a bridge, all on the same grid and all printable with no supports.</p>
-          <div class="addbar">
-            <select id="tileKind" aria-label="Which tile">
-              <option value="floor">⬜ Floor</option><option value="wall">🧱 Wall</option><option value="corner">📐 Corner</option>
-              <option value="door">🚪 Door</option><option value="corridor">↕️ Corridor</option><option value="pillar">🏛️ Pillar</option><option value="stairs">🪜 Stairs</option>
-              <optgroup label="🌲 Terrain Forge: outdoors"><option value="tree">🌲 Trees</option><option value="rocks">🪨 Rocks</option><option value="hill">⛰️ Hill</option><option value="fence">🪵 Fence</option><option value="bridge">🌉 River and bridge</option></optgroup>
-            </select>
-            <select id="tileSquares" aria-label="How many squares across">
-              <option value="1">1 × 1 squares</option><option value="2" selected>2 × 2 squares</option><option value="3">3 × 3 squares</option><option value="4">4 × 4 squares</option>
-            </select>
-            <label class="hint">Walls <input type="number" id="tileHeight" min="12" max="40" value="22" style="width: 60px;"> mm tall</label>
-            <button class="btn small" id="tileBtn">🏰 Make the tile</button>
-            <label class="check"><input type="checkbox" id="tileOn"> Tile maker on</label>
-          </div>
-          <p class="hint">Tip: a 2 × 2 floor tile fits most printers fast. Lower walls (12–15 mm) let you see your minis better.</p>
-          <!-- 🧩 MAP TO TILES (from App Master Apps): read a Dragon Table battle map (same website, same browser
-               storage) and work out which tiles to print, with a picture of where each one goes -->
-          <details id="mapTiles">
-            <summary>🗺️ From my Dragon Table map: which tiles to print?</summary>
-            <p class="hint">Pick a battle map you made in Dragon Table. Every open square becomes a tile, and the walls you painted become tile walls.</p>
-            <div class="addbar"><select id="mtMap" aria-label="Which map"></select> <button class="btn small" id="mtGo" type="button">🧩 Work it out</button></div>
-            <label class="check"><input type="checkbox" id="mtOutside"> Also the open ground outside the walls</label>
-            <canvas id="mtPicture" width="320" height="200" aria-label="Your map as tiles" style="width: 100%; max-width: 480px; display: none; border-radius: 8px; background: #2b2233;"></canvas>
-            <div id="mtList"></div>
-            <p class="hint" id="mtNote" role="status"></p>
-          </details>
         </details>
         <details id="puzzleBox" class="draw-box">
           <summary>🧩 Or make a jigsaw puzzle</summary>
@@ -490,6 +415,185 @@
         <p class="hint">This layer from above: <span class="key orange"></span> plastic, <span class="key red"></span> plastic that sticks out more than about 45° past what's under it (it may need supports).</p>
         <p class="tip-line" data-tip="overhang"></p>
       </section>
+      <!-- ===== 🎲 GAME MAKER: everything for tabletop game night in one place ===== -->
+      <div class="tab-panel hidden saved-panel" data-panel="game">
+      <section class="card">
+        <h2><span class="step">🎲</span> Tabletop game maker</h2>
+        <p class="hint">Make the pieces for your fantasy game night. Pick what you need:</p>
+        <div class="game-cards" id="gameCards"></div>
+        <details id="miniBox" class="draw-box">
+          <summary>🧙 Heroes and monsters (minis)</summary>
+          <p class="hint">Pick a look, and a figure gets built on a round stand. Then change its pieces in 🔧 Shapes.</p>
+          <div class="addbar">
+            <input type="text" id="miniName" maxlength="16" placeholder="Hero's name" aria-label="Hero's name" class="shape-search" style="max-width: 150px; margin: 0;">
+            <select id="miniSpecies" aria-label="What kind of hero"></select>
+            <select id="miniClass" aria-label="What the hero does"></select>
+            <label class="hint">Size <select id="miniSize"><option value="28">28 mm</option><option value="32" selected>32 mm (usual)</option><option value="54">54 mm</option><option value="75">75 mm (to paint)</option></select></label>
+            <label class="check"><input type="checkbox" id="miniPlate"> Name plate in front</label>
+            <button class="btn small" id="miniBtn">🧙 Make the hero</button>
+          </div>
+          <p class="hint">Or a monster:</p>
+          <div class="chips" id="monsterChips"></div>
+        </details>
+        <details id="tokenBox" class="draw-box">
+          <summary>🔘 Monster tokens</summary>
+          <p class="hint">Flat, quick to print, and sized for the 1-inch grid. Number them, so everyone knows which goblin got hit.</p>
+          <div class="addbar">
+            <input type="text" id="tokenText" maxlength="8" value="GOBLIN" aria-label="What the token says" class="shape-search" style="max-width: 120px; margin: 0;">
+            <label class="hint">Number <input type="text" id="tokenNumber" maxlength="3" value="1" class="small-number"></label>
+            <select id="tokenSquares" aria-label="How big the monster is"><option value="1">1 square (person size)</option><option value="2">2 × 2 squares (ogre size)</option><option value="3">3 × 3 squares (giant size)</option><option value="4">4 × 4 squares (dragon size)</option></select>
+            <select id="tokenShape" aria-label="Token shape"><option value="round">⚪ Round</option><option value="hex">⬡ Hexagon</option></select>
+          </div>
+          <div class="addbar">
+            <button class="btn small" id="tokenBtn">🔘 Make the token</button>
+            <button class="btn ghost small" id="tokenNext">➕ Next number</button>
+            <label class="check"><input type="checkbox" id="tokenOn"> Token maker on</label>
+          </div>
+        </details>
+        <details id="ringBox" class="draw-box">
+          <summary>⭕ Condition rings</summary>
+          <p class="hint">A ring that drops over a mini's round stand, to show what happened to it.</p>
+          <div class="addbar" id="ringWords"></div>
+          <div class="addbar">
+            <input type="text" id="ringText" maxlength="12" value="POISONED" aria-label="What the ring says" class="shape-search" style="max-width: 150px; margin: 0;">
+            <label class="hint">Mini's stand <input type="number" id="ringBase" min="15" max="80" step="any" value="25" class="small-number"> mm wide</label>
+            <label class="hint">Fit gap <input type="number" id="ringGap" min="0.1" max="1.5" step="0.1" value="0.4" class="small-number"> mm</label>
+            <button class="btn small" id="ringBtn">⭕ Make the ring</button>
+            <label class="check"><input type="checkbox" id="ringOn"> Ring maker on</label>
+          </div>
+          <p class="tip-line" data-tip="gap"></p>
+        </details>
+        <details id="diceBox" class="draw-box">
+          <summary>🎲 Dice</summary>
+          <p class="hint">Real dice for game night, with the numbers carved into the faces. Opposite faces add up the same way as shop dice. On a d4, the number at the top corner is your roll.</p>
+          <div class="addbar">
+            <select id="diceSides" aria-label="Which die">
+              <option value="4">d4</option><option value="6">d6</option><option value="8">d8</option>
+              <option value="10">d10</option><option value="12">d12</option><option value="20" selected>d20</option>
+            </select>
+            <label class="hint">Size <input type="number" id="diceSize" min="12" max="40" value="20" style="width: 64px;"> mm</label>
+            <button class="btn small" id="diceBtn">🎲 Make the die</button>
+            <button class="btn ghost small" id="diceSetBtn">🎲 The whole set (7 dice)</button>
+            <label class="check"><input type="checkbox" id="diceOn"> Dice maker on</label>
+            <label class="check"><input type="checkbox" id="diceSetOn"> Whole set on</label>
+          </div>
+          <!-- 🎲 DICE LAB (from App Master Apps): your own words and symbols on the faces, and a roll in 3D -->
+          <details id="diceLab">
+            <summary>🧪 Dice Lab: your own faces</summary>
+            <p class="hint">Change what each face says: a word (up to 4 letters), a symbol, or nothing for a blank face. Leave it as it is for normal numbers.</p>
+            <div class="addbar" id="diceIdeas"></div>
+            <div class="addbar" id="diceSymbols"></div>
+            <div class="addbar" id="diceFaces"></div>
+          </details>
+          <div class="addbar">
+            <button class="btn small" id="diceRoll" type="button">🎲 Roll it!</button>
+            <span id="diceResult" class="info" role="status"></span>
+          </div>
+          <p class="hint">Tip: fill the carved numbers with paint or a crayon, then wipe the face clean so they stand out.</p>
+        </details>
+        <details id="mintBox" class="draw-box">
+          <summary>🪙 Coins</summary>
+          <p class="hint">A round coin with a raised number or a short word on it (like 1, 5, 10, GOLD or a name). Print a handful to pay for things at game night!</p>
+          <div class="addbar">
+            <input type="text" id="mintText" maxlength="6" value="5" aria-label="What the coin says" class="shape-search" style="max-width: 140px; margin: 0;">
+            <label class="hint">Across <input type="number" id="mintSize" min="20" max="50" value="30" style="width: 64px;"> mm</label>
+            <button class="btn small" id="mintBtn">🪙 Mint it!</button>
+            <label class="check"><input type="checkbox" id="mint"> Coin maker on</label>
+          </div>
+        </details>
+        <details id="tileBox" class="draw-box">
+          <summary>🏰 Dungeon tiles and 🌲 outdoor terrain</summary>
+          <p class="hint">Floor squares on the 1-inch game grid, with stone walls, doors, corners and pillars. Print a few of each and push them together to build a 3D dungeon for your minis. 🌲 Outdoors (Terrain Forge): trees, rocks, a hill, a fence, and a river with a bridge, all on the same grid and all printable with no supports.</p>
+          <div class="addbar">
+            <select id="tileKind" aria-label="Which tile">
+              <option value="floor">⬜ Floor</option><option value="wall">🧱 Wall</option><option value="corner">📐 Corner</option>
+              <option value="door">🚪 Door</option><option value="corridor">↕️ Corridor</option><option value="pillar">🏛️ Pillar</option><option value="stairs">🪜 Stairs</option>
+              <optgroup label="🌲 Terrain Forge: outdoors"><option value="tree">🌲 Trees</option><option value="rocks">🪨 Rocks</option><option value="hill">⛰️ Hill</option><option value="fence">🪵 Fence</option><option value="bridge">🌉 River and bridge</option></optgroup>
+            </select>
+            <select id="tileSquares" aria-label="How many squares across">
+              <option value="1">1 × 1 squares</option><option value="2" selected>2 × 2 squares</option><option value="3">3 × 3 squares</option><option value="4">4 × 4 squares</option>
+            </select>
+            <label class="hint">Walls <input type="number" id="tileHeight" min="12" max="40" value="22" style="width: 60px;"> mm tall</label>
+            <button class="btn small" id="tileBtn">🏰 Make the tile</button>
+            <label class="check"><input type="checkbox" id="tileOn"> Tile maker on</label>
+          </div>
+          <p class="hint">Tip: a 2 × 2 floor tile fits most printers fast. Lower walls (12–15 mm) let you see your minis better.</p>
+          <!-- 🧩 MAP TO TILES (from App Master Apps): read a Dragon Table battle map (same website, same browser
+               storage) and work out which tiles to print, with a picture of where each one goes -->
+          <details id="mapTiles">
+            <summary>🗺️ From my Dragon Table map: which tiles to print?</summary>
+            <p class="hint">Pick a battle map you made in Dragon Table. Every open square becomes a tile, and the walls you painted become tile walls.</p>
+            <div class="addbar"><select id="mtMap" aria-label="Which map"></select> <button class="btn small" id="mtGo" type="button">🧩 Work it out</button></div>
+            <label class="check"><input type="checkbox" id="mtOutside"> Also the open ground outside the walls</label>
+            <canvas id="mtPicture" width="320" height="200" aria-label="Your map as tiles" style="width: 100%; max-width: 480px; display: none; border-radius: 8px; background: #2b2233;"></canvas>
+            <div id="mtList"></div>
+            <p class="hint" id="mtNote" role="status"></p>
+          </details>
+        </details>
+        <details id="clipBox" class="draw-box">
+          <summary>🎯 Turn-order clips</summary>
+          <p class="hint">Numbered clips that slide over the top of a GM screen, to show whose turn comes next. The number is on both sides (players see the front, the GM sees the back). Print one for each number, or a word like BOSS.</p>
+          <div class="addbar">
+            <input type="text" id="clipText" maxlength="4" value="1" aria-label="What the clip says" class="shape-search" style="max-width: 110px; margin: 0;">
+            <label class="hint">Screen thickness <input type="number" id="clipGap" min="1" max="8" step="0.5" value="2.5" style="width: 64px;"> mm</label>
+            <label class="hint">Wide <input type="number" id="clipSize" min="16" max="40" value="22" style="width: 64px;"> mm</label>
+            <button class="btn small" id="clipBtn">🎯 Make the clip</button>
+            <button class="btn ghost small" id="clipNextBtn" title="Make the next number">➕ Next number</button>
+            <label class="check"><input type="checkbox" id="clipOn"> Clip maker on</label>
+          </div>
+          <p class="hint">Tip: measure your screen with a ruler. Cardboard screens are about 2–3 mm; add half a millimetre so it slides on easily. It prints lying on its side, with no supports.</p>
+        </details>
+      </section>
+      <!-- ===== 📦 GAME NIGHT PRINT KIT (from App Master Apps): one list of everything to print for a game night,
+           made from what Dragon Table saved in this browser (heroes, battle maps and the monsters on them) ===== -->
+      <section class="card" id="kitBox">
+        <h2><span class="step">📦</span> Game night print kit</h2>
+        <p class="hint">Everything to print for your next adventure in one list, with the plastic and time. It uses your Dragon Table heroes and the battle maps for the adventure's fights (send a fight to the Battle Map, then save the map).</p>
+        <div id="kitHeroes" class="addbar"></div>
+        <div id="kitMaps" class="addbar"></div>
+        <div class="addbar">
+          <label class="check"><input type="checkbox" id="kitDice" checked> 🎲 a d20 each (and one for the GM)</label>
+          <label class="check"><input type="checkbox" id="kitClips" checked> 🎯 initiative clips</label>
+          <label class="hint">🪙 Coins each <input type="number" id="kitCoins" min="0" max="20" value="5" style="width: 56px;"></label>
+        </div>
+        <button class="btn small" id="kitGo" type="button">📦 Make my kit list</button>
+        <p id="kitTotal" class="info" role="status"></p>
+        <div id="kitList" class="queue"></div>
+      </section>
+      </div>
+      <!-- ===== 🎨 MULTICOLOR: a color for every piece, saved as separate parts ===== -->
+      <section class="card tab-panel hidden" data-panel="colors">
+        <h2><span class="step">🎨</span> Multicolor print</h2>
+        <p class="hint">For printers with a multicolor unit. Give the pieces a color, then save a <strong>3MF</strong> file: it keeps every color as its own part. (An STL file can't hold colors.)</p>
+        <div id="pieceColors">
+          <div class="addbar">
+            <button class="btn ghost small" id="colorAuto">🌈 Color it for me (4 colors)</button>
+            <button class="btn ghost small" id="colorNone">🧽 Clear the colors</button>
+          </div>
+          <div id="colorList" class="color-list"></div>
+          <div class="color-list">
+            <label class="color-row"><span class="paint-dot"></span><span class="color-name">Pieces with no color</span><select id="restColor"></select></label>
+            <label class="color-row"><span class="paint-dot"></span><span class="color-name">Stand, loop and name plate</span><select id="extraColor"></select></label>
+            <label class="color-row"><span class="paint-dot"></span><span class="color-name">The letters of the name</span><select id="letterColor"></select></label>
+          </div>
+          <label class="field">In the file, make <select id="splitBy"><option value="piece">one part for every piece</option><option value="color">one part for every color (tidier)</option></select></label>
+        </div>
+        <div id="makerColors" class="hidden">
+          <p class="hint">Makers print in two colors: one up to a height, another above it. That's great for raised words.</p>
+          <div class="color-list">
+            <label class="color-row"><span class="paint-dot"></span><span class="color-name">Top (the words)</span><select id="topColor"></select></label>
+            <label class="color-row"><span class="paint-dot"></span><span class="color-name">Bottom</span><select id="bottomColor"></select></label>
+          </div>
+          <div class="addbar">
+            <label class="hint">Change color at <input type="number" id="splitMm" min="0.2" step="any" class="small-number"> mm high</label>
+            <button class="btn ghost small" id="splitFind">🔎 Find where the words start</button>
+          </div>
+        </div>
+        <p class="info" id="colorInfo" role="status"></p>
+        <button class="btn" id="save3mf">⬇ Save multicolor 3MF</button>
+        <p class="hint">In Bambu Studio, open the file and click a part in the list to check its filament. If it asks you to match colors, pick the spool for each one. It may also say the file isn't from Bambu Lab: that's fine, it keeps the shapes and colors.</p>
+        <p class="tip-line" data-tip="purge"></p>
+      </section>
       <section class="card tab-panel hidden" data-panel="settings">
         <h2><span class="step">⚙️</span> Size and extras</h2>
       <div class="settings">
@@ -534,22 +638,6 @@
         <div id="queue" class="queue"></div>
         <button class="btn ghost small hidden" id="queueClear">🧹 Clear the printed ones</button>
       </section>
-      <!-- ===== 📦 GAME NIGHT PRINT KIT (from App Master Apps): one list of everything to print for a game night,
-           made from what Dragon Table saved in this browser (heroes, battle maps and the monsters on them) ===== -->
-      <section class="card" id="kitBox">
-        <h2><span class="step">📦</span> Game night print kit</h2>
-        <p class="hint">Everything to print for your next adventure in one list, with the plastic and time. It uses your Dragon Table heroes and the battle maps for the adventure's fights (send a fight to the Battle Map, then save the map).</p>
-        <div id="kitHeroes" class="addbar"></div>
-        <div id="kitMaps" class="addbar"></div>
-        <div class="addbar">
-          <label class="check"><input type="checkbox" id="kitDice" checked> 🎲 a d20 each (and one for the GM)</label>
-          <label class="check"><input type="checkbox" id="kitClips" checked> 🎯 initiative clips</label>
-          <label class="hint">🪙 Coins each <input type="number" id="kitCoins" min="0" max="20" value="5" style="width: 56px;"></label>
-        </div>
-        <button class="btn small" id="kitGo" type="button">📦 Make my kit list</button>
-        <p id="kitTotal" class="info" role="status"></p>
-        <div id="kitList" class="queue"></div>
-      </section>
       <!-- ===== 📒 print log (the Print Tracker idea from App Master Apps): everything you've printed, with a photo and notes ===== -->
       <section class="card">
         <h2><span class="step">📒</span> My print log</h2>
@@ -579,6 +667,11 @@
         <p class="hint">Tick each step as you go (it remembers, so you can come back).</p>
         <div id="printChecklist" class="checklist"></div>
         <button class="btn ghost small" id="checklistReset">↺ Start a new print</button>
+        <!-- 💡 what well-known 3D printing YouTubers teach, in our own words -->
+        <details id="tipsBox" class="draw-box">
+          <summary>💡 Design tips from 3D printing YouTubers</summary>
+          <div id="tipList" class="tip-list"></div>
+        </details>
         <!-- 🧵 FILAMENT CALCULATOR (moved in from App Master Apps): is there enough plastic on the spool for this model? -->
         <details id="spoolBox" class="draw-box" open>
           <summary>🧵 Is there enough plastic on my spool?</summary>
@@ -625,7 +718,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-26.1";
+    const PF_VERSION = "2026-12-27.1";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -682,7 +775,7 @@
   <script>
     const el = function (id) { return document.getElementById(id); };
     // The switches of all the makers (coins, dice, tiles…). Only one can be on; "" turns them all off.
-    const MAKER_SWITCHES = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    const MAKER_SWITCHES = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "tokenOn", "ringOn", "diceSetOn", "cookie", "plaque"];
     function onlyMaker(id) { for (const m of MAKER_SWITCHES) el(m).checked = m === id; }
     function makerOn() { return MAKER_SWITCHES.some(function (m) { return el(m).checked; }); }
 
@@ -813,14 +906,7 @@
           const paint = document.createElement("select");
           paint.className = "paint-pick";
           paint.title = "Color of this part (turn on 🎨 Colors under the 3D picture)";
-          paint.append(new Option("🎨 –", ""));
-          for (const c of PART_COLORS) paint.append(new Option(c.icon + " " + c.name, c.key));
-          const owned = myPaints();
-          if (owned.length) {
-            const group = document.createElement("optgroup"); group.label = "🖌️ My paints";
-            for (const m of owned) group.append(new Option("🖌️ " + m.name, "my:" + m.id));
-            paint.append(group);
-          }
+          fillColorPick(paint, "–");
           paint.value = colorByKey(shape.color) ? shape.color : "";
           paint.addEventListener("change", function () {
             if (paint.value) shape.color = paint.value; else delete shape.color;
@@ -1405,7 +1491,13 @@
       forgeSurfaceNets.count = 0;
       let result;
       try {
-        if (el("blockOn").checked) {
+        if (el("tokenOn").checked || el("ringOn").checked || el("diceSetOn").checked) {
+          const started = Date.now();
+          if (el("tokenOn").checked) result = { tris: forgeToken(el("tokenText").value, { number: el("tokenNumber").value, squares: el("tokenSquares").value, shape: el("tokenShape").value }) };
+          else if (el("ringOn").checked) result = { tris: forgeConditionRing(el("ringText").value, { base: el("ringBase").value, gap: el("ringGap").value }) };
+          else result = forgeDiceSet({ size: el("diceSize").value });
+          result.seconds = (Date.now() - started) / 1000;
+        } else if (el("blockOn").checked) {
           const started = Date.now();
           result = { tris: forgeBlocks(blockGrid, BLOCK_N, BLOCK_N, BLOCK_LAYERS, { studs: el("blockStuds").checked }), seconds: 0 };
           result.seconds = (Date.now() - started) / 1000;
@@ -1502,7 +1594,8 @@
         rememberShapes();
       }
       keepScale = null;
-      paintModel();
+      if (el("splitMm").dataset.typed !== "yes") el("splitMm").value = "";      // a new shape: look for its words again
+      drawColors();
       findPicked();
       fillTuner();
       if (!model.length) {
@@ -1985,18 +2078,19 @@
       el("forgeStatus").textContent = "🧽 All the paint is washed off";
     });
 
-    function download() {
-      if (!model.length) return;
-      const words = (el("wish").value || wishName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
-      const blob = makeStl(model, "Print Forge: " + (el("wish").value || wishName));
+    // A maker's file is named after what it made; a model's file after your wish
+    function fileTitle() { return (makerOn() ? wishName : el("wish").value || wishName) || "model"; }
+    function saveFile(blob, ending) {
+      const words = fileTitle().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = "print-forge-" + (words || "model") + ".stl";
+      link.download = "print-forge-" + (words || "model") + "." + ending;
       document.body.append(link);
       link.click();
       link.remove();
       setTimeout(function () { URL.revokeObjectURL(link.href); }, 5000);
     }
+    function download() { if (model.length) saveFile(makeStl(model, "Print Forge: " + fileTitle()), "stl"); }
 
     // =====================================================================
     // 🐉 HERO MINIS: heroes saved by Dragon Table in this browser (same website, so
@@ -2047,7 +2141,7 @@
     }
     function settingsNow() {
       const out = {};
-      for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText", "baseShape", "smooth"]) out[id] = el(id).value;
+      for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText", "baseShape", "smooth", "restColor", "extraColor", "letterColor"]) out[id] = el(id).value;
       for (const id of ["base", "keychain", "flip", "puff", "plaque", "magnet"]) out[id] = el(id).checked;
       return out;
     }
@@ -2080,6 +2174,7 @@
       const set = item.settings || {};
       onlyMaker("");
       for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText"]) if (set[id] !== undefined) el(id).value = set[id];
+      for (const id of ["restColor", "extraColor", "letterColor"]) { el(id).value = set[id] || ""; if (el(id).selectedIndex < 0) el(id).value = ""; }
       el("smooth").value = set.smooth !== undefined ? String(set.smooth) : "100";
       showSmooth();
       el("baseShape").value = BASE_SHAPES.includes(set.baseShape) ? set.baseShape : "round";
@@ -2152,8 +2247,10 @@
       for (const t of document.querySelectorAll(".tab")) { t.classList.toggle("active", t.dataset.tab === name); t.setAttribute("aria-selected", String(t.dataset.tab === name)); }
       for (const p of document.querySelectorAll(".tab-panel")) p.classList.toggle("hidden", p.dataset.panel !== name);
       document.querySelector(".tab-panels").scrollTop = 0;
+      const bar = document.querySelector("[role=tablist]"), now = document.querySelector(".tab.active");
+      bar.scrollLeft = now.offsetLeft - bar.offsetLeft - (bar.clientWidth - now.offsetWidth) / 2;      // on a phone the tabs are one long line: slide to the open one
       try { localStorage.setItem("printForgeTab", name); } catch (error) { /* fine: it just won't remember */ }
-      if (model.length) { findPicked(); showLayer(); }      // the glow only shows on the Shapes tab
+      if (model.length) { if (name === "colors") drawColors(); findPicked(); showLayer(); }      // the glow only shows on the Shapes tab
     }
     for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", function () { showTab(t.dataset.tab); });
     const tabFromLink = new URLSearchParams(location.search).get("tab");   // e.g. ?tab=print opens the Print tab
@@ -2283,22 +2380,16 @@
 
     let lastPlaced = null;
     function paintModel() {
-      const on = el("colorParts").checked && lastPlaced && !el("plaque").checked;
-      const colored = on ? shapes.filter(function (s) { return s.op !== "cut" && colorByKey(s.color); }) : [];
-      const adds = on && colored.length ? shapes.filter(function (s) { return s.op !== "cut"; }).map(function (s) {
-        const c = colorByKey(s.color);
-        return { distance: forgeCompile(s).distance, rgb: c ? c.rgb : null };
-      }) : [];
-      const sc = lastPlaced ? lastPlaced.scale : 1, off = lastPlaced ? lastPlaced.offset : [0, 0, 0];
+      const on = el("colorParts").checked, maker = makerOn(), found = new Map();
+      const h = maker && on ? splitHeight() : 0;
+      const any = on && (maker ? !lastBuild.parts && !el("plaque").checked : lastBuild.pieceAt);
+      // the color of a triangle: from the piece it belongs to, or (for makers) from its height
+      const look = function (key) { if (!found.has(key)) { const c = chosenColor(key); found.set(key, c ? c.rgb : null); } return found.get(key); };
+      const top = (colorByKey(el("topColor").value) || NO_COLOR).rgb, bottom = (colorByKey(el("bottomColor").value) || NO_COLOR).rgb;
       for (const t of model) {
-        if (!adds.length) { delete t.paint; continue; }
-        const x = (t[0][0] + t[1][0] + t[2][0]) / 3 / sc + off[0];
-        const y = (t[0][1] + t[1][1] + t[2][1]) / 3 / sc + off[1];
-        const z = (t[0][2] + t[1][2] + t[2][2]) / 3 / sc + off[2];
-        if (z < -0.3) { delete t.paint; continue; }   // the stand (below the floor) stays plain
-        let best = null, bestD = Infinity;
-        for (const a of adds) { const d = a.distance(x, y, z); if (d < bestD) { bestD = d; best = a; } }
-        if (best && best.rgb) t.paint = best.rgb; else delete t.paint;
+        const z = (t[0][2] + t[1][2] + t[2][2]) / 3;
+        const rgb = !any ? null : maker ? (z > h ? top : bottom) : look(lastBuild.pieceAt((t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3, z));
+        if (rgb) t.paint = rgb; else delete t.paint;
       }
       if (el("paintsBox").open) drawPaints();   // keep "for this model use…" up to date
     }
@@ -3104,6 +3195,240 @@
       kitBusy = false; el("kitGo").disabled = false;
     });
     kitFill();
+
+    // =====================================================================
+    // 🎲 GAME MAKER: the cards at the top open the maker you tap. Dice, coins, tiles and clips are further up.
+    // =====================================================================
+    for (const card of [["🧙", "Minis", "miniBox"], ["🎲", "Dice", "diceBox"], ["🏰", "Tiles", "tileBox"], ["🔘", "Tokens", "tokenBox"], ["🪙", "Coins", "mintBox"],
+                        ["⭕", "Conditions", "ringBox"], ["🎯", "Turn order", "clipBox"], ["🗼", "Dice tower", ""], ["🗃️", "Box for it all", "boxBox"], ["📦", "Whole kit", "kitBox"]]) {
+      const b = document.createElement("button"), icon = document.createElement("span");
+      b.type = "button"; b.className = "game-card"; icon.textContent = card[0];
+      b.append(icon, card[1]);
+      b.addEventListener("click", function () {
+        if (!card[2]) { el("wish").value = "a dice tower"; makeWish("a dice tower"); return; }
+        const box = el(card[2]);
+        if (card[2] === "boxBox") showTab("photo");
+        else for (const d of document.querySelectorAll('[data-panel="game"] > section > details')) d.open = d === box;   // one open at a time
+        if (box.tagName === "DETAILS") box.open = true;
+        box.scrollIntoView({ block: "start" });
+      });
+      el("gameCards").append(b);
+    }
+    // 🧙 heroes: the same looks as the Dragon Table heroes, picked by hand
+    const SPECIES_NAMES = { Tiefling: "Horned folk", Dragonborn: "Dragon folk" };
+    for (const k of Object.keys(FORGE_SPECIES_LOOKS).sort()) el("miniSpecies").append(new Option(SPECIES_NAMES[k] || k, k));
+    el("miniSpecies").value = "Human";
+    for (const k of Object.keys(FORGE_CLASS_LOOKS)) el("miniClass").append(new Option(k, k));
+    el("miniClass").value = "Fighter";
+    el("miniBtn").addEventListener("click", function () {
+      const typed = el("miniName").value.trim();
+      makeHeroMini({ name: typed || "Hero", species: el("miniSpecies").value, className: el("miniClass").value });
+      const kind = el("miniSpecies").selectedOptions[0].text + " " + el("miniClass").value;
+      el("wish").value = (typed || "Hero") + " the " + kind;
+      if (!el("miniPlate").checked) el("nameText").value = "";
+      el("baseShape").value = "round";
+      // the size of a mini is how TALL it is: build it once, see how tall it came out, then build it at the right size
+      const tall = Number(el("miniSize").value);
+      clearTimeout(rebuildTimer);
+      el("size").value = String(tall);
+      rebuild();
+      const was = measureModel(model).size;
+      el("size").value = (tall * Math.max(was[0], was[1], was[2]) / was[2]).toFixed(2);
+      rebuild();
+      const now = measureModel(model).size, squares = Math.max(1, Math.ceil((now[0] - 0.5) / 25.4));
+      el("wishNote").textContent = "🧙 Made " + (typed || "a hero") + ", a " + kind.toLowerCase() + ": " + tall + " mm tall on a " + now[0].toFixed(0) + " mm stand (" + (squares === 1 ? "1 square" : squares + " × " + squares + " squares") + " on the 1-inch grid).";
+    });
+    for (const name of ["goblin", "orc", "kobold", "zombie", "vampire", "ghost", "spider", "dragon", "unicorn", "knight", "wizard", "treasure chest"]) {
+      const b = document.createElement("button");
+      b.className = "chip"; b.type = "button"; b.textContent = name;
+      b.addEventListener("click", function () {
+        el("wish").value = "a " + name;
+        makeWish("a " + name);
+        el("nameText").value = "";
+        el("size").value = el("miniSize").value;
+      });
+      el("monsterChips").append(b);
+    }
+    // One way to start the new makers: turn it on, name the file, say what happened
+    function startMaker(id, fileName, note) {
+      onlyMaker(id);
+      wishName = fileName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      el("wishNote").textContent = note + " Type a wish to go back to models.";
+      el("wishNote").classList.add("good");
+      rebuildSoon(0);
+    }
+    function makeToken() { startMaker("tokenOn", "token-" + el("tokenText").value + "-" + el("tokenNumber").value, "🔘 Made a token: " + (el("tokenText").value + " " + el("tokenNumber").value).trim() + "."); }
+    el("tokenBtn").addEventListener("click", makeToken);
+    el("tokenNext").addEventListener("click", function () { el("tokenNumber").value = String((parseInt(el("tokenNumber").value, 10) || 0) + 1).slice(0, 3); makeToken(); });
+    function makeRing() { startMaker("ringOn", "ring-" + el("ringText").value, "⭕ Made a ring that says " + el("ringText").value + ", for a " + el("ringBase").value + " mm stand."); }
+    el("ringBtn").addEventListener("click", makeRing);
+    for (const w of ["POISONED", "STUNNED", "ASLEEP", "BLESSED", "ON FIRE", "INVISIBLE", "PRONE", "HIDDEN"]) {
+      const b = document.createElement("button");
+      b.className = "chip"; b.type = "button"; b.textContent = w.charAt(0) + w.slice(1).toLowerCase();
+      b.addEventListener("click", function () { el("ringText").value = w; makeRing(); });
+      el("ringWords").append(b);
+    }
+    el("diceSetBtn").addEventListener("click", function () { startMaker("diceSetOn", "dice-set", "🎲 Made a whole set: d4, d6, d8, d10, a d10 that counts in tens, d12 and d20."); });
+    for (const id of ["tokenText", "tokenNumber", "tokenSquares", "tokenShape", "ringText", "ringBase", "ringGap", "diceSize"]) {
+      el(id).addEventListener("change", function () { if (el("tokenOn").checked || el("ringOn").checked || el("diceSetOn").checked) rebuildSoon(0); });
+    }
+    // Ticking any maker's switch turns the other makers off
+    for (const id of MAKER_SWITCHES) el(id).addEventListener("change", function () { if (el(id).checked) onlyMaker(id); if (/^(token|ring|diceSet)On$/.test(id)) rebuildSoon(0); });
+
+    // =====================================================================
+    // 🎨 MULTICOLOR: colors for the pieces, and the 3MF file
+    // =====================================================================
+    function hexOf(rgb) { return "#" + rgb.map(function (n) { return n.toString(16).padStart(2, "0"); }).join(""); }
+    const NO_COLOR = { key: "", name: "Grey", rgb: [200, 204, 212] };
+    // The chosen color for a piece (a number in the shape list, "extra" or "letters"), or null if there's none
+    function chosenColor(key) {
+      const rest = colorByKey(el("restColor").value), extra = colorByKey(el("extraColor").value);
+      if (key === "extra") return extra || rest;
+      if (key === "letters") return colorByKey(el("letterColor").value) || extra || rest;
+      return (shapes[key] && colorByKey(shapes[key].color)) || rest;
+    }
+    function pieceName(key) {
+      if (key === "extra") return "Stand and extras";
+      if (key === "letters") return "Letters";
+      const sh = shapes[key];
+      return "#" + (Number(key) + 1) + " " + (sh.name || KIND_NAMES[sh.kind].replace(/^\S+ /, "") + " " + shapePlaces()[key]);
+    }
+    function splitHeight() {
+      if (!el("splitMm").value && model.length) el("splitMm").value = String(forgeFindStep(model));
+      return Number(el("splitMm").value) || 1;
+    }
+    function drawColors() {
+      if (document.querySelector('[data-panel="colors"]').classList.contains("hidden")) { paintModel(); return; }
+      const maker = makerOn();
+      el("pieceColors").classList.toggle("hidden", maker);
+      el("makerColors").classList.toggle("hidden", !maker);
+      el("makerColors").classList.toggle("no-split", !!lastBuild.parts);
+      const list = el("colorList");
+      list.textContent = "";
+      if (!maker) shapes.forEach(function (sh, i) {
+        if (sh.op === "cut") return;
+        const row = document.createElement("label"), dot = document.createElement("span"), name = document.createElement("span"), pick = document.createElement("select");
+        row.className = "color-row"; dot.className = "paint-dot"; name.className = "color-name";
+        name.textContent = pieceName(i);
+        fillColorPick(pick, "no color");
+        pick.value = colorByKey(sh.color) ? sh.color : "";
+        pick.addEventListener("change", function () { if (pick.value) sh.color = pick.value; else delete sh.color; colorsChanged(); });
+        row.append(dot, name, pick);
+        list.append(row);
+      });
+      if (maker) splitHeight();
+      paintModel();
+      showColorInfo();
+    }
+    function colorsChanged() { el("colorParts").checked = true; paintModel(); draw(); showColorInfo(); }
+    // The dots next to the pickers, and one line that says what the file will hold
+    function showColorInfo() {
+      for (const row of document.querySelectorAll(".color-row")) {
+        const c = colorByKey(row.querySelector("select").value);
+        row.querySelector(".paint-dot").style.background = c ? hexOf(c.rgb) : "transparent";
+      }
+      const info = el("colorInfo"), save = el("save3mf");
+      save.disabled = !model.length;
+      if (makerOn()) {
+        const h = splitHeight();
+        if (lastBuild.parts) info.textContent = "The file will hold " + lastBuild.parts.length + " separate parts, so you can pick a filament for each one.";
+        else if (lastBuild.grid) info.textContent = "The file will hold 2 parts: the bottom " + h + " mm, and everything above it.";
+        else {
+          save.disabled = true;
+          info.textContent = "This maker can't be split into two parts yet. You can still print it in two colors: save the STL, and in your slicer add a filament change at " + h + " mm (layer " + (Math.floor(h / Number(el("layerTall").value) + 0.001) + 1) + " with " + el("layerTall").value + " mm layers).";
+        }
+        return;
+      }
+      const used = [];
+      const keys = shapes.map(function (s, i) { return s.op === "cut" ? -1 : i; }).filter(function (i) { return i >= 0; });
+      if (el("base").checked || el("keychain").checked || el("nameText").value.trim()) keys.push("extra");
+      if (el("nameText").value.trim()) keys.push("letters");
+      for (const k of keys) { const c = chosenColor(k) || NO_COLOR; if (!used.some(function (u) { return hexOf(u.rgb) === hexOf(c.rgb); })) used.push(c); }
+      info.textContent = "🎨 " + used.length + (used.length === 1 ? " color: " : " colors: ") + used.map(function (c) { return c.name; }).join(", ") + "." +
+        (used.length > 4 ? " ⚠️ One multicolor unit holds 4 spools, so use 4 colors or fewer (unless you have more units)." : "");
+    }
+    function fillColorPick(pick, none) {
+      pick.append(new Option("🎨 " + none, ""));
+      for (const c of PART_COLORS) pick.append(new Option(c.icon + " " + c.name, c.key));
+      const owned = myPaints();
+      if (!owned.length) return;
+      const group = document.createElement("optgroup"); group.label = "🖌️ My paints";
+      for (const m of owned) group.append(new Option("🖌️ " + m.name, "my:" + m.id));
+      pick.append(group);
+    }
+    for (const [id, none] of [["restColor", "grey"], ["extraColor", "like the pieces with no color"], ["letterColor", "like the stand"], ["topColor", "grey"], ["bottomColor", "grey"]]) {
+      fillColorPick(el(id), none);
+      el(id).addEventListener("change", colorsChanged);
+    }
+    el("topColor").value = "gold"; el("bottomColor").value = "black";
+    el("splitMm").addEventListener("change", function () { el("splitMm").dataset.typed = el("splitMm").value ? "yes" : ""; colorsChanged(); });
+    el("splitFind").addEventListener("click", function () { el("splitMm").value = ""; el("splitMm").dataset.typed = ""; colorsChanged(); });
+    el("colorAuto").addEventListener("click", function () {
+      let i = 0;
+      for (const sh of shapes) if (sh.op !== "cut") sh.color = PART_COLORS[i++ % 4].key;
+      if (!el("extraColor").value) el("extraColor").value = PART_COLORS[0].key;
+      if (!el("letterColor").value) el("letterColor").value = PART_COLORS[2].key;
+      el("colorParts").checked = true; drawShapeList(); drawColors(); draw();
+    });
+    el("colorNone").addEventListener("click", function () {
+      for (const sh of shapes) delete sh.color;
+      for (const id of ["restColor", "extraColor", "letterColor"]) el(id).value = "";
+      drawShapeList(); drawColors(); draw();
+    });
+    // Works out the parts for the file: [{ name, tris, color }]
+    function colorParts() {
+      if (lastBuild.parts) { const c = colorByKey(el("bottomColor").value) || NO_COLOR; return lastBuild.parts.map(function (p) { return { name: p.name, tris: p.tris, color: hexOf(c.rgb) }; }); }
+      if (makerOn()) {
+        const two = forgeSplitAtHeight(lastBuild.grid, splitHeight(), lastBuild.specks);
+        return [["Bottom", two.below, "bottomColor"], ["Top", two.above, "topColor"]].filter(function (p) { return p[1].length; })
+          .map(function (p) { return { name: p[0], tris: p[1], color: hexOf((colorByKey(el(p[2]).value) || NO_COLOR).rgb) }; });
+      }
+      const byPiece = el("splitBy").value === "piece";
+      const colorOf = function (key) { return chosenColor(key) || NO_COLOR; };
+      return lastBuild.split(function (key) { return byPiece ? key : colorOf(key).name + "|" + hexOf(colorOf(key).rgb); }).map(function (p) {
+        const c = byPiece ? colorOf(p.group) : null;
+        return byPiece ? { name: pieceName(p.group), tris: p.tris, color: hexOf(c.rgb) } : { name: p.group.split("|")[0], tris: p.tris, color: p.group.split("|")[1] };
+      });
+    }
+    el("save3mf").addEventListener("click", function () {
+      if (!model.length || (makerOn() && !lastBuild.grid && !lastBuild.parts)) return;
+      el("save3mf").disabled = true;
+      el("colorInfo").textContent = "⏳ Cutting the model into its colors…";
+      setTimeout(async function () {      // (a tiny wait, so the message shows first)
+        try {
+          const parts = colorParts();
+          saveFile(await forgeMake3mf(parts, fileTitle()), "3mf");
+          const colors = new Set(parts.map(function (p) { return p.color; })).size;
+          showColorInfo();
+          el("colorInfo").textContent = "✅ Saved " + parts.length + (parts.length === 1 ? " part in " : " parts in ") + colors + (colors === 1 ? " color." : " colors.") + (colors > 4 ? " ⚠️ That's more than one unit's 4 spools." : "");
+        } catch (error) { el("colorInfo").textContent = "⚠️ Couldn't save it: " + error.message; }
+        el("save3mf").disabled = false;
+      }, 40);
+    });
+
+    // =====================================================================
+    // 💡 DESIGN TIPS: what well-known 3D printing YouTubers teach, in our own words, with a link to each video
+    // =====================================================================
+    const TIPS = [
+      { key: "flat", icon: "⬛", text: "Give every model a flat bottom. A simple, flat first layer sticks to the bed best.", who: "Slant 3D", link: "https://www.youtube.com/watch?v=1n_R8shlGcs" },
+      { key: "overhang", icon: "📐", text: "Plastic can lean out about 45° without help. Steeper than that, it droops or needs supports, so lean it less or put something under it.", who: "Slant 3D", link: "https://www.youtube.com/watch?v=sZZyOd1iYcM" },
+      { key: "slope", icon: "🔻", text: "On an underside, a straight 45° slope (a chamfer) prints cleaner than a round curve, because a curve starts out almost flat in the air.", who: "Maker's Muse", link: "https://www.youtube.com/watch?v=XTvBOGgx48I" },
+      { key: "walls", icon: "🧱", text: "Keep walls at least 1 mm thick. Thinner ones can break, or not print at all.", who: "Slant 3D", link: "https://www.youtube.com/watch?v=1n_R8shlGcs" },
+      { key: "gap", icon: "↔️", text: "Parts that fit together need a gap. Start with 0.3 to 0.4 mm on each side, print a small test, then change it for your printer.", who: "Maker's Muse", link: "https://www.youtube.com/watch?v=XnJBpCWf9Mc" },
+      { key: "foot", icon: "🐘", text: "The first layer squashes out a little (people call it elephant's foot). A tiny slope around the bottom edge hides it.", who: "Maker's Muse", link: "https://www.youtube.com/watch?v=zlgR3rHg4p8" },
+      { key: "strong", icon: "💪", text: "Need it strong? Add more walls before you add more infill: the outside does most of the work.", who: "CNC Kitchen", link: "https://www.youtube.com/watch?v=AmEaNAwFSfI" },
+      { key: "grain", icon: "🪵", text: "Layers are like wood grain: a print snaps most easily between them. Lay long, thin parts down flat.", who: "Teaching Tech", link: "https://www.youtube.com/watch?v=QdvSzXByi_g" },
+      { key: "purge", icon: "🌈", text: "Every color change wastes a little plastic and time. Colors that change only once, like raised letters on top, print much faster than colors mixed in every layer." }
+    ];
+    function writeTip(box, tip) {
+      box.append(tip.icon + " " + tip.text);
+      if (!tip.link) return;
+      const a = document.createElement("a");
+      a.href = tip.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Watch " + tip.who;
+      box.append(" ", a);
+    }
+    for (const tip of TIPS) { const p = document.createElement("p"); writeTip(p, tip); el("tipList").append(p); }
+    for (const line of document.querySelectorAll(".tip-line")) writeTip(line, TIPS.find(function (t) { return t.key === line.dataset.tip; }));
     // 🧩 the puzzle maker
     el("puzzleBtn").addEventListener("click", function () {
       onlyMaker("puzzleOn");
