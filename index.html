@@ -111,6 +111,7 @@
         <button class="tab active" role="tab" data-tab="ideas">✨ Ideas</button>
         <button class="tab" role="tab" data-tab="photo">📷 Photo &amp; makers</button>
         <button class="tab" role="tab" data-tab="shapes">🔧 Shapes</button>
+        <button class="tab" role="tab" data-tab="measure">📏 Numbers &amp; layers</button>
         <button class="tab" role="tab" data-tab="settings">⚙️ Settings</button>
         <button class="tab" role="tab" data-tab="saved">📚 Saved</button>
         <button class="tab" role="tab" data-tab="print">🖨️ Print</button>
@@ -402,7 +403,6 @@
       <!-- ===== the shapes ===== -->
       <section class="card tab-panel hidden" data-panel="shapes">
         <h2><span class="step">🔧</span> Change the shapes</h2>
-        <p class="hint">Every model is made of simple shapes that melt together. <strong>Add</strong> shapes stick on, <strong>Cut</strong> shapes carve a hole (like the inside of a mug). Change any number and it rebuilds. x = left/right, y = front/back (minus is the front), z = up, in millimeters.</p>
         <div class="addbar">
           <button class="btn small" id="scratchBtn" title="Clear everything and build your own model from basic shapes">🆕 Start from scratch</button>
         </div>
@@ -417,40 +417,35 @@
           <button class="btn ghost small" id="redoBtn" title="Redo it">↪ Redo</button>
           <button class="btn ghost small" id="mirrorAllBtn" title="Copy every left-side shape to the right side (if it isn't there yet)">🪞 Mirror left → right</button>
         </div>
-        <!-- 🎚️ FINE TUNER: pick a shape (tap it in the 3D view, or here) and nudge it, resize it and turn it -->
+        <!-- 🎚️ FINE TUNER: pick a piece (tap it in the 3D view, or here), then move it, resize it and turn it.
+             The rows (slider + number box) are made by the script, in "FINE TUNER" -->
         <div id="tuner" class="tuner">
           <div class="tuner-head">
             <strong>🎚️ Fine tuner</strong>
-            <select id="tunePick" aria-label="Which shape to fine-tune"></select>
+            <select id="tunePick" aria-label="Which piece to fine-tune"></select>
+            <label class="hint">Measure in <select id="tuneUnit" aria-label="Measure in"><option value="mm">millimeters</option><option value="cm">centimeters</option><option value="%">percent</option></select></label>
           </div>
-          <p class="hint" id="tunerHint">Tap a part of the model in the 3D view (or pick it above) to fine-tune it.</p>
-          <div class="tuner-grid">
-            <div class="tune-move">
-              <span class="tune-label">Move</span>
-              <label class="hint">by <select id="tuneStep" aria-label="How far each tap moves it"><option value="5">5 mm</option><option value="1" selected>1 mm</option><option value="0.1">0.1 mm</option></select></label>
-              <div class="tune-pad">
-                <button class="btn ghost small" data-move="x,-1" title="Move left">⬅ Left</button>
-                <button class="btn ghost small" data-move="x,1" title="Move right">Right ➡</button>
-                <button class="btn ghost small" data-move="y,1" title="Move toward the back">⬆ Back</button>
-                <button class="btn ghost small" data-move="y,-1" title="Move toward the front">Front ⬇</button>
-                <button class="btn ghost small" data-move="z,1" title="Move up">⤒ Up</button>
-                <button class="btn ghost small" data-move="z,-1" title="Move down">⤓ Down</button>
-              </div>
-            </div>
-            <div class="tune-sliders">
-              <label id="tuneWideRow">↔️ Wide <output id="tuneWideOut"></output><input type="range" id="tuneWide" min="1" max="150" step="0.5"></label>
-              <label id="tuneDeepRow">↕️ Deep <output id="tuneDeepOut"></output><input type="range" id="tuneDeep" min="1" max="150" step="0.5"></label>
-              <label id="tuneTallRow">⬆️ Tall <output id="tuneTallOut"></output><input type="range" id="tuneTall" min="1" max="150" step="0.5"></label>
-              <label>🔄 Spin <output id="tuneSpinOut"></output><input type="range" id="tuneSpin" min="-180" max="180" step="1"></label>
-              <label>↪️ Tip <output id="tuneTipOut"></output><input type="range" id="tuneTip" min="-180" max="180" step="1"></label>
-              <label>🌀 Roll <output id="tuneRollOut"></output><input type="range" id="tuneRoll" min="-180" max="180" step="1"></label>
+          <p class="hint" id="tunerHint"></p>
+          <div class="tuner-grid" id="tuneRows"></div>
+          <div class="tune-move">
+            <label class="hint">Nudge it by <select id="tuneStep" aria-label="How far each tap moves it"><option value="10">1 cm</option><option value="5">5 mm</option><option value="1" selected>1 mm</option><option value="0.1">0.1 mm</option></select></label>
+            <div class="tune-pad">
+              <button class="btn ghost small" data-move="x,-1">⬅ Left</button>
+              <button class="btn ghost small" data-move="x,1">Right ➡</button>
+              <button class="btn ghost small" data-move="y,1">↗ Back</button>
+              <button class="btn ghost small" data-move="y,-1">↙ Front</button>
+              <button class="btn ghost small" data-move="z,1">⬆ Up</button>
+              <button class="btn ghost small" data-move="z,-1">⬇ Down</button>
             </div>
           </div>
           <div class="addbar">
+            <button class="btn ghost small" id="tuneUndo">↩ Undo</button>
+            <button class="btn ghost small" id="tuneRedo">↪ Redo</button>
             <button class="btn ghost small" id="tuneOp">✂️ Make it a cut</button>
             <button class="btn ghost small" id="tuneCopy">⧉ Copy it</button>
             <button class="btn ghost small" id="tuneDelete">🗑 Delete it</button>
           </div>
+          <p class="tip-line" data-tip="flat"></p>
         </div>
         <div id="hollowRow" class="hollow-row hidden">
           <label>🥛 Wall thickness <output id="wallValue"></output>
@@ -459,15 +454,46 @@
         </div>
         <details id="shapeBox">
           <summary>Show the <span id="shapeCount">0 shapes</span></summary>
+          <p class="hint">Every model is made of simple shapes that melt together. <strong>Add</strong> shapes stick on, <strong>Cut</strong> shapes carve a hole (like the inside of a mug). Change any number and it rebuilds. x = left/right, y = front/back (minus is the front), z = up. These numbers are in the model's own drawing units; the 🎚️ fine tuner above shows <strong>real printed millimeters</strong>.</p>
           <input type="search" id="shapeSearch" class="shape-search" placeholder="🔎 Find a shape: left ear, top, cut, ball, #4…" aria-label="Find a shape">
           <p id="shapeFound" class="hint"></p>
           <div id="shapeList"></div>
         </details>
       </section>
+      <!-- ===== live numbers, and the model cut into layers ===== -->
+      <section class="card tab-panel hidden" data-panel="measure">
+        <h2><span class="step">📏</span> Live numbers</h2>
+        <div class="numbers" id="numbers"></div>
+        <div class="settings">
+          <label class="field">Plastic
+            <select id="plastic"><option value="PETG">PETG</option><option value="PLA">PLA</option></select></label>
+          <label class="field">How full is the inside? (infill, %)
+            <span class="fill-row"><input type="range" id="fillSlide" min="0" max="100" step="5" value="15" aria-label="How full, slider"><input type="number" id="fill" min="0" max="100" value="15" aria-label="How full, in percent"></span></label>
+        </div>
+        <p class="hint">The weight is an <strong>estimate</strong>: it counts two solid walls plus the filled part of the inside, and no supports. Your slicer knows the exact number.</p>
+        <p class="info" id="buildInfo"></p>
+        <h2><span class="step">🔍</span> Layer by layer</h2>
+        <p class="hint">A printer builds from the bottom up, one thin layer at a time. Slide to cut the model at any height and look inside.</p>
+        <div class="layer-row">
+          <button class="btn ghost small" id="layerDown" aria-label="One layer down">−</button>
+          <input type="range" id="layer" min="1" max="100" value="100" aria-label="Which layer">
+          <button class="btn ghost small" id="layerUp" aria-label="One layer up">+</button>
+        </div>
+        <div class="addbar">
+          <label class="hint">Cut at <input type="number" id="layerMm" min="0" step="any" class="small-number"> mm high</label>
+          <label class="hint">Layers are <select id="layerTall"><option value="0.08">0.08 mm</option><option value="0.12">0.12 mm</option><option value="0.16">0.16 mm</option><option value="0.2" selected>0.2 mm</option><option value="0.28">0.28 mm</option></select> thick</label>
+          <button class="btn small" id="layerPlay">▶ Play the print</button>
+          <button class="btn ghost small" id="layerAll">Show it all</button>
+        </div>
+        <p class="info" id="layerInfo" role="status"></p>
+        <canvas id="layerView" width="640" height="640" aria-label="This layer from above"></canvas>
+        <p class="hint">This layer from above: <span class="key orange"></span> plastic, <span class="key red"></span> plastic that sticks out more than about 45° past what's under it (it may need supports).</p>
+        <p class="tip-line" data-tip="overhang"></p>
+      </section>
       <section class="card tab-panel hidden" data-panel="settings">
         <h2><span class="step">⚙️</span> Size and extras</h2>
       <div class="settings">
-        <label class="field">Size (longest side, mm) <input type="number" id="size" min="10" max="250" value="50"></label>
+        <label class="field">Size (longest side, mm) <input type="number" id="size" min="5" max="300" step="any" value="50"></label>
         <label class="field">Detail
           <select id="detail">
             <option value="60">Quick</option>
@@ -655,6 +681,10 @@
   </script>
   <script>
     const el = function (id) { return document.getElementById(id); };
+    // The switches of all the makers (coins, dice, tiles…). Only one can be on; "" turns them all off.
+    const MAKER_SWITCHES = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
+    function onlyMaker(id) { for (const m of MAKER_SWITCHES) el(m).checked = m === id; }
+    function makerOn() { return MAKER_SWITCHES.some(function (m) { return el(m).checked; }); }
 
     let shapes = [];        // the shape list being edited
     let model = [];         // the finished triangles
@@ -688,12 +718,13 @@
     const REAL_SIZES = { fireball: 60, fogcloud: 60, walloffire: 70, lidbox: 88, dicetower: 110, pawn: 30, rook: 35, bishop: 42, chessknight: 40, chessqueen: 46, chessking: 50 };   // in mm, the longest side
     function makeWish(text) {
       const recipe = forgeRecipe(text);
+      backToTypedSize();
       shapes = recipe.shapes;
       wishName = recipe.name || "model";
       el("wishNote").textContent = recipe.note || ("Built a " + recipe.name + " from " + shapes.length + " shapes. Add a photo to sculpt it like the real thing.");
       el("wishNote").classList.toggle("good", !recipe.note);
       el("base").checked = !!(FORGE_PEOPLE[recipe.name] || FORGE_ANIMALS[recipe.name]);
-      el("plaque").checked = false;
+      onlyMaker("");      // (a maker left on would hide the new model)
       el("puff").checked = !recipe.name;     // no recipe: the photo itself becomes the shape
       // Some things only work at a real size (a dice tower must fit a real die inside)
       if (REAL_SIZES[recipe.name]) {
@@ -896,7 +927,7 @@
       drawShapeList();
       rebuildSoon();
     });
-    el("size").addEventListener("input", showHollowRow);
+    el("size").addEventListener("input", function () { typedSize = null; showHollowRow(); });
 
     // Where each shape sits on the model, in plain words ("left top", "front middle"),
     // compared with the whole model: x minus = left, y minus = front, z = up.
@@ -962,80 +993,147 @@
     }
     el("mirrorAllBtn").addEventListener("click", mirrorLeftToRight);
 
-    // 🎚️ FINE TUNER: works on whichever shape is picked (tuneIndex), for a model from a wish or from scratch
+    // 🎚️ FINE TUNER: works on whichever piece is picked (tuneIndex), for a model from a wish or from scratch.
+    // Everything here is in REAL printed millimeters. A shape's own numbers are smaller or bigger than that
+    // (the whole model is scaled to the chosen size), so we multiply or divide by tuneScale().
     let tuneIndex = -1;
-    const TUNE_SIZES = [["tuneWide", 0], ["tuneDeep", 1], ["tuneTall", 2]];
-    const TUNE_TURNS = [["tuneSpin", "turn"], ["tuneTip", "tip"], ["tuneRoll", "roll"]];
+    let tuneStart = null;      // how big the piece was when you picked it: that is 100%
+    let keepScale = null;      // set while tuning: build at this scale, so the OTHER pieces keep their size
+    let sliding = false;       // true while a slider is being dragged (one drag = one undo step)
     function tuneShape() { return shapes[tuneIndex] || null; }
+    function tuneScale() { return keepScale || (lastPlaced && lastPlaced.scale) || modelScale(); }
+    function rodEnds(sh) { return (sh.size[0] + sh.size[1]) / 2; }      // the round ends stick out half a thickness each
+    function sizesOf(sh) { return sh.size.concat(sh.to ? [forgeRodLength(sh) + rodEnds(sh)] : []); }
+    function setPieceSize(sh, i, v) {
+      const bottom = forgeCompile(sh).lo[2];
+      v = Math.max(0.2, v);
+      if (i === 3) forgeSetRodLength(sh, Math.max(0.2, v - rodEnds(sh)));
+      else sh.size[i] = v;
+      if (sh.kind === "ring" && i === 0) sh.size[1] = v;   // a ring is round: across both ways
+      // its bottom stays where it was: it grows upward, instead of sinking through the table
+      forgeMovePiece(sh, 2, bottom - forgeCompile(sh).lo[2]);
+    }
+    // Which sizes a kind of shape has: [number in the size list, what to call it]
+    const TUNE_SIZE_NAMES = {
+      rod: [[3, "📏 Long"], [0, "🦴 Thick, start"], [1, "🦴 Thick, end"]],
+      ring: [[0, "⭕ Across"], [2, "⭕ Thick"]],
+      other: [[0, "↔️ Wide"], [1, "↗️ Deep"], [2, "↕️ Tall"]]
+    };
+    // Each row: a slider and a number box that always show the same thing
+    const tuneRows = [];
+    function addTuneRow(title, row) {
+      const line = document.createElement("div"), name = document.createElement("span"), slider = document.createElement("input"), box = document.createElement("input"), unit = document.createElement("span");
+      line.className = "tune-row"; name.className = "tune-name"; unit.className = "tune-unit";
+      slider.type = "range"; box.type = "number"; box.step = "any";
+      name.textContent = title;
+      const change = function (value) {
+        const sh = tuneShape();
+        if (!sh || !isFinite(value)) return;
+        row.set(sh, value);
+        tuned();
+      };
+      slider.addEventListener("input", function () { sliding = true; box.value = slider.value; change(Number(slider.value)); });
+      slider.addEventListener("change", function () { sliding = false; tuned(); });
+      box.addEventListener("change", function () { if (box.value !== "") change(Number(box.value)); fillTuner(); });   // when you press Enter or leave the box
+      line.append(name, slider, box, unit);
+      el("tuneRows").append(line);
+      tuneRows.push(Object.assign(row, { line: line, name: name, slider: slider, box: box, unit: unit, title: title }));
+    }
+    const lengthUnit = function () { return el("tuneUnit").value === "cm" ? { name: "cm", mm: 10, step: 0.01 } : { name: "mm", mm: 1, step: 0.1 }; };
+    [["↔️ Left / right", 0], ["↗️ Front / back", 1], ["↕️ Down / up", 2]].forEach(function (d) {
+      addTuneRow(d[0], {
+        about: function () { const u = lengthUnit(); return { unit: u.name, lo: -100 / u.mm, hi: 150 / u.mm, step: u.step }; },
+        get: function (sh) { return forgeMiddle(sh)[d[1]] * tuneScale() / lengthUnit().mm; },
+        set: function (sh, v) { forgeMovePiece(sh, d[1], v * lengthUnit().mm / tuneScale() - forgeMiddle(sh)[d[1]]); }
+      });
+    });
+    addTuneRow("🔍 Whole piece", {
+      about: function () { return { unit: "%", lo: 10, hi: 300, step: 1 }; },
+      get: function (sh) { return sizesOf(sh)[0] / tuneStart[0] * 100; },
+      set: function (sh, v) { tuneStart.forEach(function (was, i) { setPieceSize(sh, i, was * Math.max(1, v) / 100); }); }
+    });
+    [0, 1, 2].forEach(function (n) {
+      const part = function (sh) { return (TUNE_SIZE_NAMES[sh.kind] || TUNE_SIZE_NAMES.other)[n]; };
+      const percent = function () { return el("tuneUnit").value === "%"; };
+      addTuneRow("", {
+        label: function (sh) { return part(sh) && part(sh)[1]; },
+        about: function () { const u = lengthUnit(); return percent() ? { unit: "%", lo: 10, hi: 300, step: 1 } : { unit: u.name, lo: u.step * 5, hi: 150 / u.mm, step: u.step }; },
+        get: function (sh) { const i = part(sh)[0], v = sizesOf(sh)[i]; return percent() ? v / tuneStart[i] * 100 : v * tuneScale() / lengthUnit().mm; },
+        set: function (sh, v) { const i = part(sh)[0]; setPieceSize(sh, i, percent() ? tuneStart[i] * Math.max(1, v) / 100 : v * lengthUnit().mm / tuneScale()); }
+      });
+    });
+    [["🔄 Spin", "turn"], ["↪️ Tilt front / back", "tip"], ["🌀 Tilt left / right", "roll"]].forEach(function (d) {
+      addTuneRow(d[0], {
+        about: function () { return { unit: "°", lo: -180, hi: 180, step: 1 }; },
+        get: function (sh) { return Number(sh[d[1]]) || 0; },
+        set: function (sh, v) { forgeTurnPiece(sh, d[1], ((v + 180) % 360 + 360) % 360 - 180 || 0); }
+      });
+    });
     function fillTuner() {
       const pick = el("tunePick");
       pick.textContent = "";
+      const last = tuneIndex;
       if (tuneIndex >= shapes.length) tuneIndex = shapes.length - 1;
       if (tuneIndex < 0 && shapes.length) tuneIndex = 0;
-      const where = shapePlaces();
-      shapes.forEach(function (sh, i) { pick.append(new Option("#" + (i + 1) + " " + KIND_NAMES[sh.kind] + (sh.op === "cut" ? " (cut)" : "") + " · " + (sh.name || where[i]), String(i))); });
       const sh = tuneShape();
+      if (sh && (!tuneStart || last !== tuneIndex || tuneStart.length !== sizesOf(sh).length)) tuneStart = sizesOf(sh);
+      const where = shapePlaces();
+      shapes.forEach(function (s, i) { pick.append(new Option("#" + (i + 1) + " " + KIND_NAMES[s.kind] + (s.op === "cut" ? " (cut)" : "") + " · " + (s.name || where[i]), String(i))); });
       el("tuner").classList.toggle("empty", !sh);
       if (!sh) { el("tunerHint").textContent = "No shapes yet: add one with the + buttons above."; return; }
       pick.value = String(tuneIndex);
-      el("tunerHint").textContent = "Tuning #" + (tuneIndex + 1) + " " + KIND_NAMES[sh.kind] + ". Tap another part of the 3D model to tune that one instead.";
-      const rod = sh.kind === "rod", ring = sh.kind === "ring";
-      el("tuneWideRow").firstChild.textContent = rod ? "🦴 Thick (start) " : ring ? "⭕ Across " : "↔️ Wide ";
-      el("tuneDeepRow").firstChild.textContent = rod ? "🦴 Thick (end) " : "↕️ Deep ";
-      el("tuneDeepRow").classList.toggle("hidden", ring);
-      el("tuneTallRow").firstChild.textContent = ring ? "⭕ Thick " : "⬆️ Tall ";
-      el("tuneTallRow").classList.toggle("hidden", rod);
-      for (const [id, i] of TUNE_SIZES) {
-        const v = Math.round(Number(sh.size[i]) * 10) / 10;
-        el(id).max = String(Math.max(150, Math.ceil(v)));
-        el(id).value = String(v);
-        el(id + "Out").textContent = v + " mm";
+      el("tunerHint").textContent = makerOn() ? "⚠️ A maker is on, so the 3D view shows that instead. Type a wish or open a saved model to tune its pieces."
+        : "Tuning #" + (tuneIndex + 1) + " " + KIND_NAMES[sh.kind] + " (it glows in the 3D view). Tap another part to tune that one. The position is the middle of the piece, and 100% is how big it was when you picked it.";
+      for (const row of tuneRows) {
+        const label = row.label ? row.label(sh) : row.title;
+        row.line.classList.toggle("hidden", !label);
+        if (!label) continue;
+        const about = row.about(), v = Number(row.get(sh).toFixed(about.unit === "cm" ? 3 : 2));
+        row.name.textContent = label;
+        row.unit.textContent = about.unit;
+        row.slider.setAttribute("aria-label", label + " slider");
+        row.box.setAttribute("aria-label", label + " in " + about.unit);
+        row.slider.min = String(Math.min(about.lo, Math.floor(v))); row.slider.max = String(Math.max(about.hi, Math.ceil(v))); row.slider.step = String(about.step);
+        if (document.activeElement !== row.slider || !sliding) row.slider.value = String(v);
+        row.box.value = String(v);
       }
-      for (const [id, key] of TUNE_TURNS) { el(id).value = String(Number(sh[key]) || 0); el(id + "Out").textContent = (Number(sh[key]) || 0) + "°"; }
       el("tuneOp").textContent = sh.op === "cut" ? "➕ Make it stick on (add)" : "✂️ Make it a cut";
     }
-    function tuned() { drawShapeList(); rebuildSoon(150); }
-    function pickTune(i) { tuneIndex = i; fillTuner(); }
+    // After any change here: keep every other piece its size, and let the whole model grow or shrink
+    function tuned() { keepScale = tuneScale(); drawShapeList(); rebuildSoon(150, true); }
+    function pickTune(i) { tuneIndex = i; tuneStart = null; fillTuner(); findPicked(); draw(); }
     el("tunePick").addEventListener("change", function () { pickTune(Number(el("tunePick").value)); });
+    el("tuneUnit").addEventListener("change", fillTuner);
+    el("tuneUndo").addEventListener("click", function () { undoShapes(); });
+    el("tuneRedo").addEventListener("click", function () { redoShapes(); });
     for (const b of document.querySelectorAll("[data-move]")) {
       b.addEventListener("click", function () {
         const sh = tuneShape();
         if (!sh) return;
         const [axis, dir] = b.dataset.move.split(",");
-        const i = { x: 0, y: 1, z: 2 }[axis], step = Number(el("tuneStep").value) * Number(dir);
-        sh.at[i] = Math.round((sh.at[i] + step) * 10) / 10;
-        if (sh.to) sh.to[i] = Math.round((sh.to[i] + step) * 10) / 10;   // a rod moves both ends
+        forgeMovePiece(sh, { x: 0, y: 1, z: 2 }[axis], Number(el("tuneStep").value) * Number(dir) / tuneScale());
         tuned();
       });
     }
-    for (const [id, i] of TUNE_SIZES) {
-      el(id).addEventListener("input", function () {
-        const sh = tuneShape();
-        if (!sh) return;
-        const v = Number(el(id).value);
-        sh.size[i] = v;
-        if (sh.kind === "ring" && i === 0) sh.size[1] = v;   // a ring is round: across both ways
-        el(id + "Out").textContent = v + " mm";
-        tuned();
-      });
-    }
-    for (const [id, key] of TUNE_TURNS) {
-      el(id).addEventListener("input", function () {
-        const sh = tuneShape();
-        if (!sh) return;
-        const v = Number(el(id).value);
-        if (v) sh[key] = v; else delete sh[key];
-        el(id + "Out").textContent = v + "°";
-        tuned();
-      });
+    // 💡 The picked piece glows: find the triangles that belong to it
+    let pickedTris = null;
+    function findPicked() {
+      pickedTris = null;
+      const sh = tuneShape();
+      if (!sh || !lastPlaced || !lastBuild.pieceAt || document.querySelector('[data-panel="shapes"]').classList.contains("hidden")) return;
+      const sc = lastPlaced.scale, off = lastPlaced.offset, cutAway = sh.op === "cut" ? forgeCompile(sh).distance : null;
+      pickedTris = new Set(model.filter(function (t) {
+        const x = (t[0][0] + t[1][0] + t[2][0]) / 3, y = (t[0][1] + t[1][1] + t[2][1]) / 3, z = (t[0][2] + t[1][2] + t[2][2]) / 3;
+        if (cutAway) return Math.abs(cutAway(x / sc + off[0], y / sc + off[1], z / sc + off[2])) * sc < 0.5;   // the wall a cut left behind
+        return lastBuild.pieceAt(x, y, z) === tuneIndex;
+      }));
     }
     el("tuneOp").addEventListener("click", function () { const sh = tuneShape(); if (!sh) return; sh.op = sh.op === "cut" ? "add" : "cut"; tuned(); });
     el("tuneCopy").addEventListener("click", function () {
       const sh = tuneShape();
       if (!sh) return;
       const copy = JSON.parse(JSON.stringify(sh));
-      copy.at[0] += 5;
-      if (copy.to) copy.to[0] += 5;
+      forgeMovePiece(copy, 0, 5 / tuneScale());   // 5 mm to the side, so you can see there are two
       if (copy.name) copy.name = (copy.name + " copy").slice(0, 30);
       shapes.push(copy);
       tuneIndex = shapes.length - 1;
@@ -1050,15 +1148,20 @@
     // 🆕 START FROM SCRATCH: an empty table with one ball to build from (↩ Undo brings the old model back)
     el("scratchBtn").addEventListener("click", function () {
       if (shapes.length > 1 && !confirm("Clear this model and start from scratch? (↩ Undo brings it back.)")) return;
-      for (const id of ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque", "puff"]) if (el(id)) el(id).checked = false;
+      onlyMaker("");
+      for (const id of ["puff", "base", "keychain", "magnet"]) el(id).checked = false;
+      el("nameText").value = "";
       shapes = [forgeShape("ball", [0, 0, 10], [20, 20, 20])];
       tuneIndex = 0;
       wishName = "my-model";
       el("wish").value = "";
-      el("wishNote").textContent = "🆕 A fresh start: one ball. Add shapes with the + buttons, then fine-tune each one with the 🎚️ fine tuner.";
+      el("wishNote").textContent = "🆕 A fresh start: one ball, 20 mm wide. Add shapes with the + buttons, then fine-tune each one with the 🎚️ fine tuner.";
       el("wishNote").classList.add("good");
       showTab("shapes");
-      tuned();
+      tuneStart = null;
+      drawShapeList();
+      keepScale = 1;      // from scratch, a shape's numbers ARE real millimeters
+      rebuildSoon(0, true);
     });
 
     function addShape(kind) {
@@ -1068,8 +1171,8 @@
         forgeShape(kind, [0, 0, top + 5], [10, 10, 10]);
       shapes.push(s);
       tuneIndex = shapes.length - 1;   // the new shape is ready in the fine tuner
-      drawShapeList();
-      rebuildSoon();
+      tuneStart = null;
+      tuned();
     }
 
     // =====================================================================
@@ -1244,19 +1347,20 @@
     // 4. BUILDING AND SHOWING
     // =====================================================================
     let rebuildTimer = 0;
-    function rebuildSoon(wait) {
+    function rebuildSoon(wait, tuning) {
       clearTimeout(rebuildTimer);
+      if (!tuning) keepScale = null;      // everything except the fine tuner builds to the size in Settings
       el("forgeStatus").textContent = "⏳ Building…";
       // A short wait lets "Building…" show, and skips rebuilding on every key press.
       rebuildTimer = setTimeout(rebuild, wait == null ? 450 : 30);
     }
 
-    // ↩ UNDO / ↪ REDO: every built version of the shape list is remembered (up to 60).
+    // ↩ UNDO / ↪ REDO: every built version of the shapes, and their size, is remembered (up to 60).
     const history = [], future = [];
     let restoring = false;
     function rememberShapes() {
-      if (restoring) return;
-      const snap = JSON.stringify(shapes);
+      if (restoring || sliding) return;
+      const snap = JSON.stringify({ shapes: shapes, size: el("size").value });
       if (history[history.length - 1] === snap) return;
       history.push(snap);
       if (history.length > 60) history.shift();
@@ -1264,12 +1368,16 @@
       showUndo();
     }
     function showUndo() {
-      el("undoBtn").disabled = history.length < 2;
-      el("redoBtn").disabled = !future.length;
+      for (const id of ["undoBtn", "tuneUndo"]) el(id).disabled = history.length < 2;
+      for (const id of ["redoBtn", "tuneRedo"]) el(id).disabled = !future.length;
     }
     function restoreShapes(snap) {
       restoring = true;
-      shapes = JSON.parse(snap);
+      const was = JSON.parse(snap);
+      shapes = was.shapes;
+      el("size").value = was.size;
+      clearTimeout(rebuildTimer);
+      keepScale = null;
       drawShapeList();
       rebuild();
       restoring = false;
@@ -1287,8 +1395,14 @@
       restoreShapes(snap);
     }
 
+    // What the last build left behind: pieceAt and split (for colors), or a maker's grid
+    let lastBuild = {};
+    // The fine tuner changes the size box. This remembers the size YOU typed, for the next new model.
+    let typedSize = null;
+    function backToTypedSize() { if (typedSize !== null) el("size").value = typedSize; typedSize = null; }
     function rebuild() {
-      rememberShapes();
+      if (!keepScale) rememberShapes();
+      forgeSurfaceNets.count = 0;
       let result;
       try {
         if (el("blockOn").checked) {
@@ -1357,6 +1471,7 @@
           result = { tris: forgePlaque(photoImages.front, { size: size }), seconds: 0 };
           result.seconds = (Date.now() - started) / 1000;
         } else result = forgeBuild(shapes, {
+          scale: keepScale,
           keychain: el("keychain").checked,
           nameText: el("nameText").value,
           detail: Number(el("detail").value),
@@ -1379,7 +1494,17 @@
       }
       model = result.tris;
       lastPlaced = result.placed || null;
+      lastBuild = { pieceAt: result.pieceAt, split: result.split, parts: result.parts,
+                    grid: !result.split && forgeSurfaceNets.count === 1 ? forgeSurfaceNets.last : null, specks: forgeDropSpecks.dropped };
+      if (keepScale && model.length) {      // tuned: the size box follows the model, not the other way round
+        if (typedSize === null) typedSize = el("size").value;
+        el("size").value = String(Number(Math.max.apply(null, measureModel(model).size).toFixed(3)));
+        rememberShapes();
+      }
+      keepScale = null;
       paintModel();
+      findPicked();
+      fillTuner();
       if (!model.length) {
         el("forgeStatus").textContent = "⚠️ Nothing left";
         el("sizeInfo").textContent = "Everything was cut away or carved off. Add a shape, or turn down the carving.";
@@ -1387,10 +1512,7 @@
         return;
       }
       const box = measureModel(model);
-      const mm = function (n) { return n.toFixed(0); };
       el("forgeStatus").textContent = "✓ Ready · drag to turn · tap a part to find it";
-      el("printGuess").textContent = printGuess(model);
-      spoolCheck();
       updateCoin();
       showCompareButton();
       // 🧲 Did the magnet pocket fit?
@@ -1398,27 +1520,101 @@
       el("magnetNote").textContent = result.magnet === "ok"
         ? "🧲 Magnet pocket added underneath (10.5 mm wide, 3.2 mm deep). Push the magnet in after printing (a drop of glue helps)."
         : "🧲 No room for a magnet pocket: the bottom is too thin or too small here. Make it bigger (Size), or pick something flat and solid, like a heart, a star or a big coaster.";
-      el("sizeInfo").textContent = mm(box.size[0]) + " × " + mm(box.size[1]) + " × " + mm(box.size[2]) +
-        " mm (wide × deep × tall) · " + model.length.toLocaleString() + " triangles · built in " + result.seconds.toFixed(1) + " s";
-      draw();
+      showNumbers(box);
+      el("buildInfo").textContent = model.length.toLocaleString() + " triangles · built in " + result.seconds.toFixed(1) + " s";
+      showLayer();
     }
 
-    // ⏱️ A rough guess of plastic and print time. The model's volume comes from its
-    // triangles (each one, with the middle of the model, makes a little pyramid).
-    // Printers fill the inside only partly (walls + about 15% infill), so the plastic is
-    // roughly 35% of the solid volume (a bit more for small, mostly-wall models).
-    // PLA weighs 1.24 g per cm³; printers lay down about 12 to 30 g an hour.
-    function printGuess(tris) {
-      let vol = 0;
-      for (const t of tris) vol += vDot(t[0], vCross(t[1], t[2])) / 6;
-      const cm3 = Math.abs(vol) / 1000;
-      if (!cm3) return "";
-      const fill = cm3 < 5 ? 0.6 : cm3 < 30 ? 0.45 : 0.35;
-      const grams = Math.max(1, Math.round(cm3 * 1.24 * fill));
-      const fast = grams / 30 * 60 + 8, slow = grams / 12 * 60 + 12;   // + warming up
-      lastGuess = { grams: grams, fast: fast, slow: slow };
-      return "⏱️ About " + grams + " g of plastic · roughly " + printTime(fast) + " to " + printTime(slow) + " to print (faster printers are at the low end).";
+    // ⏱️ A rough guess of plastic and print time. The volume comes from the triangles; forgePlasticVolume
+    // works out how much of it is really filled. Printers lay down about 12 to 30 g an hour.
+    const PLASTICS = { PLA: 1.24, PETG: 1.27 };      // grams for each cm³
+    function plasticGuess(tris) {
+      const m = forgeVolumeArea(tris), cm3 = m.volume / 1000;
+      if (!cm3) return { cm3: 0, grams: 0, fast: 0, slow: 0 };
+      const exact = forgePlasticVolume(m.volume, m.area, Number(el("fill").value) / 100) / 1000 * PLASTICS[el("plastic").value];
+      const grams = Math.max(1, Math.round(exact));
+      return { cm3: cm3, exact: exact, grams: grams, fast: grams / 30 * 60 + 8, slow: grams / 12 * 60 + 12 };   // + warming up
     }
+    // 📏 LIVE NUMBERS: under the model (short) and in the Numbers tab (big)
+    function showNumbers(box) {
+      const g = plasticGuess(model), one = function (n) { return n.toFixed(1); };
+      const weight = g.exact < 10 ? one(g.exact) : String(g.grams), plastic = el("plastic").value;
+      lastGuess = g;
+      el("sizeInfo").textContent = "📏 " + box.size.map(one).join(" × ") + " mm (wide × deep × tall) · " + one(g.cm3) + " cm³ · about " + weight + " g of " + plastic + " (estimate)" +
+        (Math.max(box.size[0], box.size[1], box.size[2]) > 256 ? " · ⚠️ too big for a 256 mm printer" : "");
+      el("printGuess").textContent = "⏱️ Roughly " + printTime(g.fast) + " to " + printTime(g.slow) + " to print (faster printers are at the low end).";
+      el("numbers").textContent = "";
+      for (const n of [["Width", one(box.size[0]), "mm"], ["Depth", one(box.size[1]), "mm"], ["Height", one(box.size[2]), "mm"], ["Volume", one(g.cm3), "cm³"], ["Weight, about", weight, "g " + plastic]]) {
+        const card = document.createElement("div"), name = document.createElement("span"), value = document.createElement("strong"), unit = document.createElement("small");
+        name.textContent = n[0]; value.textContent = n[1]; unit.textContent = " " + n[2];
+        value.append(unit); card.append(name, value); el("numbers").append(card);
+      }
+      spoolCheck();
+    }
+    try { const p = JSON.parse(localStorage.getItem("printForgePlastic") || "null"); if (p && PLASTICS[p.kind]) { el("plastic").value = p.kind; el("fill").value = el("fillSlide").value = String(Math.max(0, Math.min(100, Number(p.fill) || 0))); } } catch (error) { /* fine: the usual settings */ }
+    function plasticChanged() {
+      try { localStorage.setItem("printForgePlastic", JSON.stringify({ kind: el("plastic").value, fill: el("fill").value })); } catch (error) { /* this visit only */ }
+      if (model.length) showNumbers(measureModel(model));
+    }
+    el("plastic").addEventListener("change", plasticChanged);
+    el("fillSlide").addEventListener("input", function () { el("fill").value = el("fillSlide").value; plasticChanged(); });
+    el("fill").addEventListener("change", function () { el("fill").value = el("fillSlide").value = String(Math.max(0, Math.min(100, Math.round(Number(el("fill").value) || 0)))); plasticChanged(); });
+
+    // 🔍 LAYERS: cut the model at a height. cutView holds the part under the cut (for the 3D window) while
+    // the Numbers & layers tab is open and the slider isn't at the top.
+    let cutView = null, layerTimer = 0;
+    function layerCount() { return Math.max(1, Math.ceil(measureModel(model).max[2] / Number(el("layerTall").value) - 0.001)); }
+    // go: a layer number, or nothing to keep the slider where it is (it stays at the top if it was there)
+    function showLayer(go) {
+      const slider = el("layer");
+      cutView = null;
+      if (!model.length) { draw(); return; }
+      const tall = Number(el("layerTall").value), count = layerCount(), wasTop = Number(slider.value) >= Number(slider.max);
+      slider.max = String(count);
+      const n = Math.max(1, Math.min(count, go || (wasTop ? count : Number(slider.value))));
+      slider.value = String(n);
+      if (document.querySelector('[data-panel="measure"]').classList.contains("hidden")) { stopLayers(); draw(); return; }
+      const box = measureModel(model), h = Math.min(n * tall, box.max[2]);
+      const at = Math.max(0.01, h - tall / 2);                   // look at the middle of the layer
+      const loops = forgeSliceLoops(model, at + 0.00013);        // (a hair off, so it never lands exactly on a corner)
+      if (n < count) cutView = { tris: forgeCutBelow(model, at), cap: { loops: loops, z: at }, box: box };
+      el("layerMm").value = String(Number(h.toFixed(2)));
+      const area = forgeLoopsArea(loops) / 100;
+      el("layerInfo").textContent = "Layer " + n + " of " + count + " · up to " + h.toFixed(2) + " mm high · " + area.toFixed(area < 10 ? 2 : 1) + " cm² of model in this layer";
+      // the picture from above, always at the same zoom
+      const canvas = el("layerView"), ctx = canvas.getContext("2d"), W = canvas.width;
+      const zoom = W * 0.9 / Math.max(box.size[0], box.size[1]);
+      const X = function (p) { return W / 2 + (p[0] - (box.min[0] + box.max[0]) / 2) * zoom; }, Y = function (p) { return W / 2 - (p[1] - (box.min[1] + box.max[1]) / 2) * zoom; };
+      const trace = function (list) { ctx.beginPath(); for (const l of list) { l.forEach(function (p, i) { if (i) ctx.lineTo(X(p), Y(p)); else ctx.moveTo(X(p), Y(p)); }); ctx.closePath(); } };
+      ctx.clearRect(0, 0, W, W);
+      ctx.save();
+      trace(loops); ctx.clip("nonzero");
+      if (n > 1) {
+        // red everywhere first; then the outline 1 mm lower, grown by 1 mm (that's 45°), painted over it in orange
+        const down = Math.min(1, at - 0.02), under = forgeSliceLoops(model, at - down + 0.00013);
+        ctx.fillStyle = "#e5484d"; ctx.fillRect(0, 0, W, W);
+        ctx.fillStyle = ctx.strokeStyle = "#ff8a5c"; ctx.lineJoin = "round"; ctx.lineWidth = 2 * (down + 0.3) * zoom;   // (0.3 mm to spare: small steps in the model aren't real overhangs)
+        trace(under); ctx.fill("nonzero"); ctx.stroke();
+      } else { ctx.fillStyle = "#ff8a5c"; ctx.fillRect(0, 0, W, W); }
+      ctx.restore();
+      ctx.strokeStyle = "#8a3a1c"; ctx.lineWidth = 2; trace(loops); ctx.stroke();
+      draw();
+    }
+    function stopLayers() { clearInterval(layerTimer); layerTimer = 0; el("layerPlay").textContent = "▶ Play the print"; }
+    el("layer").addEventListener("input", function () { stopLayers(); showLayer(Number(el("layer").value)); });
+    el("layerDown").addEventListener("click", function () { stopLayers(); showLayer(Math.max(1, Number(el("layer").value) - 1)); });
+    el("layerUp").addEventListener("click", function () { stopLayers(); showLayer(Number(el("layer").value) + 1); });
+    el("layerAll").addEventListener("click", function () { stopLayers(); showLayer(Infinity); });
+    el("layerMm").addEventListener("change", function () { stopLayers(); showLayer(Math.max(1, Math.round((Number(el("layerMm").value) || 0) / Number(el("layerTall").value)))); });
+    el("layerTall").addEventListener("change", function () { const h = Number(el("layerMm").value) || 0; stopLayers(); showLayer(Math.max(1, Math.round(h / Number(el("layerTall").value)))); });
+    el("layerPlay").addEventListener("click", function () {
+      if (layerTimer) { stopLayers(); return; }
+      if (!model.length) return;
+      const count = layerCount(), hop = Math.max(1, Math.round(count / 80));     // about 80 steps from bottom to top
+      let n = Number(el("layer").value) >= count ? 1 : Number(el("layer").value);
+      el("layerPlay").textContent = "⏸ Stop";
+      layerTimer = setInterval(function () { showLayer(n); if (n >= count) stopLayers(); n = Math.min(count, n + hop); }, 90);
+    });
     function printTime(minutes) { return minutes < 60 ? Math.max(5, Math.round(minutes / 5) * 5) + " min" : (minutes / 60).toFixed(minutes < 600 ? 1 : 0).replace(/\.0$/, "") + " h"; }
 
     // 🖨️ PRINT QUEUE: a list of things to print next, with the total plastic and time
@@ -1579,16 +1775,17 @@
     let lastDrawMs = 0;
     let coinTris = [];
     function updateCoin() { coinTris = el("coinOn").checked && model.length ? forgeCoin(model) : []; }
-    function draw() {
+    function draw(plain) {      // plain: no glow, for pictures
       const t = performance.now();
-      drawModel(el("preview"), model, angle, MODEL_COLORS, coinTris);
+      if (cutView && plain !== true) drawModel(el("preview"), cutView.tris, angle, Object.assign({ cap: cutView.cap, box: cutView.box }, MODEL_COLORS), []);
+      else drawModel(el("preview"), model, angle, plain === true ? MODEL_COLORS : Object.assign({ picked: pickedTris }, MODEL_COLORS), coinTris);
       lastDrawMs = performance.now() - t;
     }
 
     // 🔀 BEFORE / AFTER: build the same shapes again WITHOUT the photos, then spin both side by side
     let compareFrame = 0;
     function showCompareButton() {
-      const makers = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"].some(function (id) { return el(id) && el(id).checked; });
+      const makers = makerOn();
       el("compareBtn").classList.toggle("hidden", !(photos.front || photos.side) || makers || !model.length);
     }
     function openCompare() {
@@ -1703,7 +1900,7 @@
         const d1 = side(p, f.a, f.b), d2 = side(p, f.b, f.c), d3 = side(p, f.c, f.a);
         if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) hit = f.tri;
       }
-      if (!hit) return;
+      if (!hit || cutView) return;
       const sc = lastPlaced.scale, off = lastPlaced.offset;
       const x = (hit[0][0] + hit[1][0] + hit[2][0]) / 3 / sc + off[0];
       const y = (hit[0][1] + hit[1][1] + hit[2][1]) / 3 / sc + off[1];
@@ -1718,8 +1915,8 @@
       if (bestD > 3) { el("forgeStatus").textContent = "🔎 That's the stand or an extra (not a shape)"; return; }
       if (el("miniPaint").checked) { paintPart(best); return; }   // 🖌️ Mini Painter: paint it instead of finding it
       el("shapeSearch").value = "";
-      tuneIndex = best;   // 🎚️ ready in the fine tuner
       showTab("shapes");
+      pickTune(best);     // 🎚️ ready in the fine tuner
       drawShapeList();
       const row = el("shapeList").children[best];
       if (!row) return;
@@ -1820,13 +2017,14 @@
     }
     function makeHeroMini(hero) {
       const recipe = forgeHeroRecipe(hero);
+      backToTypedSize();
       shapes = recipe.shapes;
       wishName = hero.name;
       el("wish").value = hero.name + " the " + [hero.species, hero.className].filter(Boolean).join(" ");
       el("wishNote").textContent = "Built " + hero.name + " from " + shapes.length + " shapes: " + [hero.species, hero.className].filter(Boolean).join(" ") + " looks and gear. Change anything in the 🔧 Shapes tab.";
       el("wishNote").classList.add("good");
       el("base").checked = true;
-      el("plaque").checked = false;
+      onlyMaker("");
       el("nameText").value = hero.name.slice(0, 24).toUpperCase();
       drawShapeList();
       rebuildSoon(0);
@@ -1859,6 +2057,7 @@
       const ctx = small.getContext("2d");
       ctx.fillStyle = "#13233f";
       ctx.fillRect(0, 0, 160, 160);
+      draw(true);
       ctx.drawImage(el("preview"), 0, 0, 160, 160);
       try { return small.toDataURL("image/jpeg", 0.7); } catch (error) { return ""; }
     }
@@ -1879,6 +2078,7 @@
       wishName = item.name;
       el("wish").value = item.wish || item.name;
       const set = item.settings || {};
+      onlyMaker("");
       for (const id of ["size", "detail", "carve", "relief", "puffDepth", "tolerance", "nameText"]) if (set[id] !== undefined) el(id).value = set[id];
       el("smooth").value = set.smooth !== undefined ? String(set.smooth) : "100";
       showSmooth();
@@ -1953,6 +2153,7 @@
       for (const p of document.querySelectorAll(".tab-panel")) p.classList.toggle("hidden", p.dataset.panel !== name);
       document.querySelector(".tab-panels").scrollTop = 0;
       try { localStorage.setItem("printForgeTab", name); } catch (error) { /* fine: it just won't remember */ }
+      if (model.length) { findPicked(); showLayer(); }      // the glow only shows on the Shapes tab
     }
     for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", function () { showTab(t.dataset.tab); });
     const tabFromLink = new URLSearchParams(location.search).get("tab");   // e.g. ?tab=print opens the Print tab
@@ -2103,7 +2304,7 @@
     }
     const BASE_SHAPES = ["round", "square", "hex", "rock", "hill"];
     function packModel() {
-      const round = function (n) { return Math.round(Number(n) * 10) / 10; };
+      const round = function (n) { return Math.round(Number(n) * 100) / 100; };
       const list = shapes.map(function (sh) {
         const o = { k: sh.kind, a: sh.at.map(round), s: sh.size.map(round) };
         if (sh.op === "cut") o.c = 1;
@@ -2139,7 +2340,7 @@
         }
         if (!list.length) return null;
         return { baseShape: BASE_SHAPES.includes(data.bs) ? data.bs : "round", wish: String(data.w || "").slice(0, 80), name: String(data.n || "").slice(0, 24), base: Boolean(data.b), keychain: Boolean(data.kc),
-                 size: num(data.z, 10, 250, 50), shapes: list };
+                 size: num(data.z, 5, 300, 50), shapes: list };
       } catch (error) {
         return null;
       }
@@ -2333,18 +2534,7 @@
     for (const id of ["flip", "puff", "base", "detail", "keychain", "plaque", "magnet"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     // 🪙 the coin maker: its own size (the main Size box is for models)
     el("mintBtn").addEventListener("click", function () {
-      el("mint").checked = true;
-      el("clipOn").checked = false;
-      el("stampOn").checked = false;
-      el("diceOn").checked = false;
-      el("puzzleOn").checked = false;
-      el("tileOn").checked = false;
-      el("medalOn").checked = false;
-      el("pixelOn").checked = false;
-      el("boxOn").checked = false;
-      el("blockOn").checked = false;
-      el("cookie").checked = false;
-      el("plaque").checked = false;
+      onlyMaker("mint");
       wishName = "coin-" + (el("mintText").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
       el("wishNote").textContent = "🪙 Minted a coin that says \"" + (el("mintText").value.trim() || "1") + "\". Untick \"Coin maker on\" to go back to models.";
       el("wishNote").classList.add("good");
@@ -2353,18 +2543,7 @@
     for (const id of ["mint", "mintText", "mintSize"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     // 🎯 the initiative clip maker
     function makeClip() {
-      el("clipOn").checked = true;
-      el("stampOn").checked = false;
-      el("diceOn").checked = false;
-      el("puzzleOn").checked = false;
-      el("tileOn").checked = false;
-      el("medalOn").checked = false;
-      el("pixelOn").checked = false;
-      el("boxOn").checked = false;
-      el("blockOn").checked = false;
-      el("mint").checked = false;
-      el("cookie").checked = false;
-      el("plaque").checked = false;
+      onlyMaker("clipOn");
       const words = el("clipText").value.trim() || "1";
       wishName = "initiative-clip-" + (words.toLowerCase().replace(/[^a-z0-9]+/g, "") || "1");
       el("wishNote").textContent = "🎯 Made an initiative clip that says \"" + words + "\". Untick \"Clip maker on\" to go back to models.";
@@ -2373,7 +2552,6 @@
     }
     el("clipBtn").addEventListener("click", makeClip);
     // 🎲 the dice maker
-    const MAKER_SWITCHES = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "cookie", "plaque"];
     // 📄 PAPER CRAFT MAKER: works out the flat pattern ("net") of a shape in millimetres and
     // draws it as SVG: coloured faces, dotted fold lines, grey glue tabs. Printed at real size.
     const PAPER_SHEET = { w: 190, h: 270 };   // what fits on A4 or Letter with margins
@@ -2592,7 +2770,7 @@
     el("blockOn").addEventListener("change", function () { if (el("blockOn").checked) for (const id of MAKER_SWITCHES) if (id !== "blockOn") el(id).checked = false; rebuildSoon(0); });
     el("blockBtn").addEventListener("click", function () {
       if (!blockGrid.some(Boolean)) { el("blockCount").textContent = "Put some blocks on the grid first!"; return; }
-      for (const id of MAKER_SWITCHES) el(id).checked = id === "blockOn";
+      onlyMaker("blockOn");
       wishName = "block-build";
       el("wishNote").textContent = "🧱 Built your " + blockGrid.filter(Boolean).length + " blocks as one model. Untick \"Block builder on\" to go back to models.";
       el("wishNote").classList.add("good");
@@ -2663,7 +2841,7 @@
     el("pixelClear").addEventListener("click", function () { pixelGrid = new Array(PIXEL_SIZE * PIXEL_SIZE).fill(""); drawPixels(); if (el("pixelOn").checked) rebuildSoon(0); });
     el("pixelBtn").addEventListener("click", function () {
       if (!pixelGrid.some(Boolean)) { el("wishNote").textContent = "👾 Color some squares first!"; return; }
-      for (const id of MAKER_SWITCHES) el(id).checked = id === "pixelOn";
+      onlyMaker("pixelOn");
       wishName = "pixel-art" + (el("pixelLoop").checked ? "-keychain" : "-magnet");
       el("wishNote").textContent = "👾 Made your pixel art 3D. Keep drawing and it updates. Untick \"Pixel maker on\" to go back to models.";
       el("wishNote").classList.add("good");
@@ -2689,7 +2867,7 @@
       el("boxPresets").append(b);
     }
     el("boxBtn").addEventListener("click", function () {
-      for (const id of MAKER_SWITCHES) el(id).checked = id === "boxOn";
+      onlyMaker("boxOn");
       wishName = "box-" + el("boxW").value + "x" + el("boxD").value;
       el("wishNote").textContent = "🗃️ Made your box" + (el("boxLid").checked ? " and its lid (print the lid as it is, lip up)" : "") + ". Change the sizes and it updates. Untick \"Box maker on\" to go back to models.";
       el("wishNote").classList.add("good");
@@ -2699,7 +2877,7 @@
     boxInfo();
     // 🏅 the medal maker
     el("medalBtn").addEventListener("click", function () {
-      for (const id of MAKER_SWITCHES) el(id).checked = id === "medalOn";
+      onlyMaker("medalOn");
       wishName = "medal-" + (el("medalMid").value.toLowerCase().replace(/[^a-z0-9]+/g, "") || "medal");
       el("wishNote").textContent = "🏅 Made a " + el("medalSize").value + " mm medal. Untick \"Medal maker on\" to go back to models.";
       el("wishNote").classList.add("good");
@@ -2708,7 +2886,7 @@
     for (const id of ["medalOn", "medalShape", "medalTop", "medalMid", "medalBottom", "medalSize", "medalRibbon", "medalRim"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     // 🏰 the dungeon tile maker
     el("tileBtn").addEventListener("click", function () {
-      for (const id of MAKER_SWITCHES) el(id).checked = id === "tileOn";
+      onlyMaker("tileOn");
       wishName = "dungeon-" + el("tileKind").value + "-" + el("tileSquares").value + "x" + el("tileSquares").value;
       el("wishNote").textContent = "🏰 Made a " + el("tileSquares").value + " × " + el("tileSquares").value + " " + el("tileKind").options[el("tileKind").selectedIndex].text.replace(/^\S+\s/, "").toLowerCase() + " tile. Untick \"Tile maker on\" to go back to models.";
       el("wishNote").classList.add("good");
@@ -2833,14 +3011,6 @@
     el("mapTiles").addEventListener("toggle", function () { if (el("mapTiles").open) mtFill(); });
 
     // 📦 GAME NIGHT PRINT KIT
-    function kitGuess(tris) {   // the same guess as printGuess, without touching the readout
-      let vol = 0;
-      for (const t of tris) vol += vDot(t[0], vCross(t[1], t[2])) / 6;
-      const cm3 = Math.abs(vol) / 1000;
-      if (!cm3) return { grams: 0, fast: 0, slow: 0 };
-      const fill = cm3 < 5 ? 0.6 : cm3 < 30 ? 0.45 : 0.35, grams = Math.max(1, Math.round(cm3 * 1.24 * fill));
-      return { grams: grams, fast: grams / 30 * 60 + 8, slow: grams / 12 * 60 + 12 };
-    }
     function kitDone() { try { return JSON.parse(localStorage.getItem("printForgeKit") || "{}") || {}; } catch (e) { return {}; } }
     function kitFill() {
       const heroes = forgeLoadHeroes(), maps = mtMaps();
@@ -2915,7 +3085,7 @@
         el("kitTotal").textContent = "📦 Working it out… " + n + " of " + items.length;
         await new Promise(function (r) { setTimeout(r, 0); });
         let g = { grams: 0, fast: 0, slow: 0 };
-        try { g = kitGuess(it.build()); } catch (e) { /* leave it at 0 */ }
+        try { g = plasticGuess(it.build()); } catch (e) { /* leave it at 0 */ }
         it.grams = g.grams * it.count;
         grams += it.grams; fast += g.fast * it.count; slow += g.slow * it.count;
       }
@@ -2936,7 +3106,7 @@
     kitFill();
     // 🧩 the puzzle maker
     el("puzzleBtn").addEventListener("click", function () {
-      for (const id of MAKER_SWITCHES) el(id).checked = id === "puzzleOn";
+      onlyMaker("puzzleOn");
       wishName = "puzzle-" + el("puzzlePieces").value;
       el("wishNote").textContent = "🧩 Made a " + el("puzzlePieces").value + "-piece puzzle" + (photoImages.front ? " from your photo" : " that says \"" + (el("puzzleText").value.trim() || "PUZZLE") + "\"") + ". Untick \"Puzzle maker on\" to go back to models.";
       el("wishNote").classList.add("good");
@@ -2944,7 +3114,7 @@
     });
     for (const id of ["puzzleOn", "puzzlePieces", "puzzleSize", "puzzleText"]) el(id).addEventListener("change", function () { rebuildSoon(0); });
     el("diceBtn").addEventListener("click", function () {
-      for (const id of MAKER_SWITCHES) el(id).checked = id === "diceOn";
+      onlyMaker("diceOn");
       wishName = "d" + el("diceSides").value;
       el("wishNote").textContent = "🎲 Made a d" + el("diceSides").value + ". Untick \"Dice maker on\" to go back to models.";
       el("wishNote").classList.add("good");
@@ -3064,8 +3234,7 @@
     el("diceRoll").addEventListener("click", rollDie);
     // 🔖 the stamp maker
     el("stampBtn").addEventListener("click", function () {
-      el("stampOn").checked = true;
-      for (const id of ["clipOn", "mint", "cookie", "plaque", "diceOn", "puzzleOn", "tileOn", "medalOn", "pixelOn", "boxOn", "blockOn"]) el(id).checked = false;
+      onlyMaker("stampOn");
       const words = el("stampText").value.trim() || "HI";
       wishName = "stamp-" + (words.toLowerCase().replace(/[^a-z0-9]+/g, "") || "hi");
       el("wishNote").textContent = "🔖 Made a stamp that says \"" + words + "\" (flipped, so it prints the right way). Untick \"Stamp maker on\" to go back to models.";
@@ -3153,6 +3322,7 @@
     // kept in this browser under "paintedMinis". Dragon Table (same website) lets a map token wear it.
     el("miniTokenBtn").addEventListener("click", function () {
       if (!model.length) return;
+      draw(true);
       const from = el("preview"), side = Math.min(from.width, from.height) * 0.8;
       const pic = document.createElement("canvas");
       pic.width = pic.height = 128;

@@ -1264,7 +1264,8 @@ function forgeBaseDistance(kind, dx, dy, z, r, h) {
 function forgeBuild(shapeList, options) {
   const started = Date.now();
   const puffing = !!(options.puff && options.front);
-  let usedShapes = shapeList.filter(function (s) { return !(puffing && s.clay); });
+  const shapeNumbers = [];   // usedShapes[n] came from shapeList[shapeNumbers[n]]
+  let usedShapes = shapeList.filter(function (s, i) { const keep = !(puffing && s.clay); if (keep) shapeNumbers.push(i); return keep; });
   // Everything rests on the floor: if the lowest shape floats above z = 0, move them all down
   const lowest = Math.min.apply(null, usedShapes.map(forgeCompile).filter(function (c) { return !c.cut; }).map(function (c) { return c.lo[2]; }).concat([Infinity]));
   if (lowest > 0 && lowest !== Infinity) {
@@ -1414,6 +1415,16 @@ function forgeBuild(shapeList, options) {
   const nz = Math.ceil((gHi[2] - gLo[2]) / cell) + 1;
   const skip = cell * 2;
 
+  const plateSlab = function (x, y, z) { return Math.max(Math.abs(x - plate.cx) - plate.hw, Math.abs(y - plate.cy) - plate.hd, z - plate.pt, -z); };
+  const plateLetters = function (x, y, z) {
+    const u = (x - plate.cx) / plate.mmPerPx + plate.midU - 0.5;
+    const v = plate.midV - 0.5 - (y - plate.cy) / plate.mmPerPx;   // the tops of the letters point away from you
+    const g = plate.grid;
+    const outU = Math.max(0, -u, u - (g.w - 1)), outV = Math.max(0, -v, v - (g.h - 1));
+    const edge = (forgeSample(g.edgeDist, g.w, g.h, u, v) + Math.sqrt(outU * outU + outV * outV)) * plate.mmPerPx;
+    return Math.max(edge, z - (plate.pt + plate.raise), plate.pt * 0.5 - z);
+  };
+
   // How far is any point from the finished model's surface? (negative = inside)
   const field = function (x, y, z) {
     let d = Infinity;
@@ -1451,17 +1462,7 @@ function forgeBuild(shapeList, options) {
         d += carve * (Math.max(d, s.edge) - d);
       }
     }
-    if (plate) {
-      const slab = Math.max(Math.abs(x - plate.cx) - plate.hw, Math.abs(y - plate.cy) - plate.hd, z - plate.pt, -z);
-      const u = (x - plate.cx) / plate.mmPerPx + plate.midU - 0.5;
-      const v = plate.midV - 0.5 - (y - plate.cy) / plate.mmPerPx;   // the tops of the letters point away from you
-      const g = plate.grid;
-      let edge = forgeSample(g.edgeDist, g.w, g.h, u, v);
-      const outU = Math.max(0, -u, u - (g.w - 1)), outV = Math.max(0, -v, v - (g.h - 1));
-      edge = (edge + Math.sqrt(outU * outU + outV * outV)) * plate.mmPerPx;
-      const letters = Math.max(edge, z - (plate.pt + plate.raise), plate.pt * 0.5 - z);
-      d = Math.min(d, slab, letters);
-    }
+    if (plate) d = Math.min(d, plateSlab(x, y, z), plateLetters(x, y, z));
     if (loop) d = Math.min(d, loop.distance(x, y, z));
     if (baseR) {
       const dx = x - center[0], dy = y - center[1];
@@ -1475,7 +1476,7 @@ function forgeBuild(shapeList, options) {
   // 3.2 mm deep, real size). Only if there's solid model all around it, so it can't break through.
   let magnet = null;
   if (options.magnet) {
-    const mm = longest / Math.max(5, Number(options.size) || 50);   // shape units per real millimeter (close enough)
+    const mm = options.scale > 0 ? 1 / options.scale : longest / Math.max(5, Number(options.size) || 50);   // shape units per real millimeter (close enough)
     const r = 5.25 * mm, depth = 3.2 * mm, wall = 1.2 * mm;
     let ok = field(center[0], center[1], floor + depth + 0.8 * mm) < 0;   // at least 0.8 mm of roof over the magnet
     for (let a = 0; a < 8 && ok; a++) {
@@ -1501,10 +1502,12 @@ function forgeBuild(shapeList, options) {
     }
   }
   let tris = forgeDropSpecks(forgeSurfaceNets(values, nx, ny, nz, gLo, cell));
+  const specks = forgeDropSpecks.dropped;
 
   // Scale it so the longest side is the size asked for, centered, resting on z = 0.
+  // (options.scale: the fine tuner keeps the scale it had, so changing one piece never resizes the others)
   const box = measureModel(tris);
-  const scale = tris.length ? (Number(options.size) || 50) / Math.max(box.size[0], box.size[1], box.size[2]) : 1;
+  const scale = options.scale > 0 ? options.scale : tris.length ? (Number(options.size) || 50) / Math.max(box.size[0], box.size[1], box.size[2]) : 1;
   const mx = (box.min[0] + box.max[0]) / 2, my = (box.min[1] + box.max[1]) / 2, mz = box.min[2];
   const moved = new Map();
   const place = function (p) {
@@ -1515,7 +1518,75 @@ function forgeBuild(shapeList, options) {
   tris = tris.map(function (t) { return [place(t[0]), place(t[1]), place(t[2])]; });
   // (so the page can find which shape each triangle came from: shape point = tri point / scale + offset)
   const placed = { scale: scale, offset: [mx, my, mz + (lowest > 0 && lowest !== Infinity ? lowest : 0)] };
-  return { tris: tris, placed: placed, seconds: (Date.now() - started) / 1000, steps: steps, found: !!tris.length,
+
+  // 🎨 WHICH PIECE IS IT? Every piece that adds plastic, with how far a point is from it. A piece's key is its
+  // number in the shape list, or "extra" (stand, loop, name plate) or "letters" (the raised name).
+  const pieces = [];
+  compiled.forEach(function (c, n) { if (!c.cut) pieces.push({ key: shapeNumbers[n], lo: c.lo, hi: c.hi, distance: c.distance }); });
+  if (baseR) pieces.push({ key: "extra", distance: function (x, y, z) { return forgeBaseDistance(options.baseShape, x - center[0], y - center[1], z, baseR, baseH); } });
+  if (loop) pieces.push({ key: "extra", lo: loop.lo, hi: loop.hi, distance: loop.distance });
+  if (plate) pieces.push({ key: "extra", distance: plateSlab }, { key: "letters", distance: plateLetters });
+  // The piece at a point of the finished model (in real mm)
+  const pieceAt = function (x, y, z) {
+    x = x / scale + mx; y = y / scale + my; z = z / scale + mz;
+    let best = null, bestD = Infinity;
+    for (const p of pieces) { const d = p.distance(x, y, z); if (d < bestD) { bestD = d; best = p.key; } }
+    return best;
+  };
+  // Cut the finished model into closed parts, one per group. groupOf(key) says which group a piece belongs to.
+  // The border between two groups is where a point is equally far from both, so the parts touch and never overlap.
+  const split = function (groupOf) {
+    const names = [];
+    const groupNo = pieces.map(function (p) { const g = String(groupOf(p.key)); if (!names.includes(g)) names.push(g); return names.indexOf(g); });
+    if (names.length < 2) return [{ group: names[0] || "all", tris: tris }];
+    const owner = new Int16Array(values.length).fill(-1), border = new Float32Array(values.length);
+    const near = new Float64Array(names.length);
+    const boxes = names.map(function () { return [nx, ny, nz, -1, -1, -1]; });
+    let n = -1;
+    for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      n++;
+      if (values[n] > cell * 2) continue;          // empty air
+      const x = gLo[0] + i * cell, y = gLo[1] + j * cell, z = gLo[2] + k * cell;
+      near.fill(1e6);
+      pieces.forEach(function (p, q) {
+        const g = groupNo[q];
+        if (p.lo && forgeBoxGap(x, y, z, p.lo, p.hi) > near[g]) return;
+        near[g] = Math.min(near[g], p.distance(x, y, z));
+      });
+      let first = 0, second = -1;
+      for (let g = 1; g < near.length; g++) {
+        if (near[g] < near[first]) { second = first; first = g; } else if (second < 0 || near[g] < near[second]) second = g;
+      }
+      owner[n] = first;
+      border[n] = (near[second] - near[first]) / 2;   // how far it is to the next group's side
+      if (values[n] < 0) {
+        const b = boxes[first];
+        b[0] = Math.min(b[0], i); b[1] = Math.min(b[1], j); b[2] = Math.min(b[2], k);
+        b[3] = Math.max(b[3], i); b[4] = Math.max(b[4], j); b[5] = Math.max(b[5], k);
+      }
+    }
+    const out = [];
+    names.forEach(function (name, g) {
+      const b = boxes[g];
+      if (b[3] < 0) return;                         // this group is completely hidden or cut away
+      const from = [0, 1, 2].map(function (a) { return Math.max(0, b[a] - 2); });
+      const to = [nx, ny, nz].map(function (count, a) { return Math.min(count - 1, b[a + 3] + 2); });
+      const sx = to[0] - from[0] + 1, sy = to[1] - from[1] + 1, sz = to[2] - from[2] + 1;
+      const own = new Float32Array(sx * sy * sz);
+      let m = 0;
+      for (let k = from[2]; k <= to[2]; k++) for (let j = from[1]; j <= to[1]; j++) for (let i = from[0]; i <= to[0]; i++) {
+        const at = (k * ny + j) * nx + i;
+        own[m++] = owner[at] < 0 ? values[at] : Math.max(values[at], owner[at] === g ? -border[at] : border[at]);
+      }
+      const origin = [0, 1, 2].map(function (a) { return gLo[a] + from[a] * cell; });
+      const skin = forgeLosePieces(forgeSurfaceNets(own, sx, sy, sz, origin, cell), specks, cell);
+      const moved2 = new Map();
+      const put = function (p) { let q = moved2.get(p); if (!q) { q = [(p[0] - mx) * scale, (p[1] - my) * scale, (p[2] - mz) * scale]; moved2.set(p, q); } return q; };
+      if (skin.length) out.push({ group: name, tris: skin.map(function (t) { return t.map(put); }) });
+    });
+    return out;
+  };
+  return { tris: tris, placed: placed, pieceAt: pieceAt, split: split, seconds: (Date.now() - started) / 1000, steps: steps, found: !!tris.length,
            magnet: magnet ? (magnet.ok ? "ok" : "no room") : "" };
 }
 
@@ -1533,7 +1604,38 @@ function forgeDropSpecks(tris) {
   const counts = new Map();
   for (const t of tris) { const r = find(t[0]); counts.set(r, (counts.get(r) || 0) + 1); }
   const small = Math.max(40, tris.length * 0.002);
+  // remember where the dropped bits were, so splitting into colors can leave them out too
+  const boxes = new Map();
+  for (const t of tris) {
+    const r = find(t[0]);
+    if (counts.get(r) >= small) continue;
+    if (!boxes.has(r)) boxes.set(r, []);
+    boxes.get(r).push(t);
+  }
+  forgeDropSpecks.dropped = Array.from(boxes.values()).map(measureModel);
   return tris.filter(function (t) { return counts.get(find(t[0])) >= small; });
+}
+// Groups triangles that hang together (sharing points) into separate pieces of skin.
+function forgeLooseBits(tris) {
+  const parent = new Map();
+  const find = function (x) { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  for (const t of tris) {
+    for (const p of t) if (!parent.has(p)) parent.set(p, p);
+    const a = find(t[0]);
+    parent.set(find(t[1]), a);
+    parent.set(find(t[2]), a);
+  }
+  const bits = new Map();
+  for (const t of tris) { const r = find(t[0]); if (!bits.has(r)) bits.set(r, []); bits.get(r).push(t); }
+  return Array.from(bits.values());
+}
+// Leaves out the bits that sit completely inside one of the dropped specks' boxes.
+function forgeLosePieces(tris, specks, room) {
+  if (!specks || !specks.length) return tris;
+  return forgeLooseBits(tris).filter(function (bit) {
+    const b = measureModel(bit);
+    return !specks.some(function (s) { return [0, 1, 2].every(function (i) { return b.min[i] >= s.min[i] - room && b.max[i] <= s.max[i] + room; }); });
+  }).reduce(function (all, bit) { for (const t of bit) all.push(t); return all; }, []);
 }
 
 // "Surface nets": every grid cube the surface passes through gets one point
@@ -1541,6 +1643,9 @@ function forgeDropSpecks(tris) {
 // the surface crosses is shared by 4 cubes; their 4 points make a little
 // square of skin, cut into 2 triangles. The result is a closed skin.
 function forgeSurfaceNets(values, nx, ny, nz, origin, cell) {
+  // the last grid is remembered, so a maker's model can be split into two colors at a height
+  forgeSurfaceNets.last = { values: values, nx: nx, ny: ny, nz: nz, origin: origin.slice(), cell: cell };
+  forgeSurfaceNets.count = (forgeSurfaceNets.count || 0) + 1;
   const at = function (i, j, k) { return values[(k * ny + j) * nx + i]; };
   const cx = nx - 1, cy = ny - 1, cz = nz - 1;
   const point = new Array(cx * cy * cz);
@@ -2561,7 +2666,7 @@ function drawModel(canvas, tris, angle, colors, extra) {
 
   const model = tris;
   if (extra && extra.length) tris = tris.concat(extra);   // e.g. a coin for size, drawn in grey
-  const box = measureModel(tris);
+  const box = colors.box || measureModel(tris);   // (colors.box: keep the zoom still while the model is cut into layers)
   const center = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
   const extent = Math.max(box.size[0], box.size[1], box.size[2]) || 1;
   const zoom = (Math.min(w, h) * 0.78) / extent;
@@ -2604,7 +2709,8 @@ function drawModel(canvas, tris, angle, colors, extra) {
   const onScreen = [];   // remembered so a click can find which triangle is under the mouse (front ones last)
   canvas.forgeFaces = onScreen;
   for (const f of faces) {
-    const col = f.grey ? [200, 200, 205] : f.paint || base;   // paint: 🎨 color by part
+    let col = f.grey ? [200, 200, 205] : f.paint || base;   // paint: 🎨 color by part
+    if (colors.picked && colors.picked.has(f.tri)) col = [(col[0] + 60) / 3, (col[1] + 2 * 235) / 3, (col[2] + 2 * 215) / 3];   // the piece in the fine tuner glows teal
     const mix = function (i) { return Math.round(dark[i] + (col[i] - dark[i]) * f.light); };
     ctx.fillStyle = "rgb(" + mix(0) + "," + mix(1) + "," + mix(2) + ")";
     const a = toScreen(f.a), b = toScreen(f.b), c = toScreen(f.c);
@@ -2616,4 +2722,318 @@ function drawModel(canvas, tris, angle, colors, extra) {
     ctx.strokeStyle = ctx.fillStyle;
     ctx.stroke();
   }
+  // 🔍 LAYERS: the flat top where the model is cut. We always look from above, so it goes on last.
+  if (colors.cap) {
+    ctx.beginPath();
+    for (const loop of colors.cap.loops) {
+      loop.forEach(function (p, i) { const s = toScreen(project([p[0], p[1], colors.cap.z])); if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); });
+      ctx.closePath();
+    }
+    ctx.fillStyle = "#ffd76a";
+    ctx.fill("nonzero");
+    ctx.strokeStyle = "#a86a00";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+}
+
+// ---------------------------------------------------------------------
+// 6. EXACT CONTROLS: turning a piece, and how long a rod is
+// ---------------------------------------------------------------------
+// Turns a small arrow [x, y, z] the way the shape is turned: roll first, then tip, then spin.
+function forgeTurnArrow(shape, v) {
+  const rad = Math.PI / 180, a = (shape.turn || 0) * rad, b = (shape.tip || 0) * rad, c = (shape.roll || 0) * rad;
+  const x0 = v[0] * Math.cos(c) + v[2] * Math.sin(c), z0 = -v[0] * Math.sin(c) + v[2] * Math.cos(c);
+  const y1 = v[1] * Math.cos(b) - z0 * Math.sin(b), z1 = v[1] * Math.sin(b) + z0 * Math.cos(b);
+  return [x0 * Math.cos(a) - y1 * Math.sin(a), x0 * Math.sin(a) + y1 * Math.cos(a), z1];
+}
+// The same three steps backwards.
+function forgeUnturnArrow(shape, v) {
+  const rad = Math.PI / 180, a = (shape.turn || 0) * rad, b = (shape.tip || 0) * rad, c = (shape.roll || 0) * rad;
+  const x1 = v[0] * Math.cos(a) + v[1] * Math.sin(a), y1 = -v[0] * Math.sin(a) + v[1] * Math.cos(a);
+  const y2 = y1 * Math.cos(b) + v[2] * Math.sin(b), z2 = -y1 * Math.sin(b) + v[2] * Math.cos(b);
+  return [x1 * Math.cos(c) - z2 * Math.sin(c), y2, x1 * Math.sin(c) + z2 * Math.cos(c)];
+}
+function forgeMiddle(shape) { return shape.to ? vScale(vAdd(shape.at, shape.to), 0.5) : shape.at.slice(); }
+function forgeMovePiece(shape, axis, by) {
+  shape.at[axis] += by;
+  if (shape.to) shape.to[axis] += by;      // a rod moves both ends
+}
+// key: "turn", "tip" or "roll". A rod has no angles of its own, so its two ends swing around its middle.
+function forgeTurnPiece(shape, key, degrees) {
+  const mid = forgeMiddle(shape);
+  const arrow = shape.to ? forgeUnturnArrow(shape, vSub(shape.to, mid)) : null;
+  if (degrees) shape[key] = degrees; else delete shape[key];
+  if (arrow) { const half = forgeTurnArrow(shape, arrow); shape.to = vAdd(mid, half); shape.at = vSub(mid, half); }
+}
+function forgeRodLength(shape) { return vLength(vSub(shape.to, shape.at)); }
+function forgeSetRodLength(shape, length) {
+  const mid = forgeMiddle(shape), old = forgeRodLength(shape);
+  const half = old > 1e-6 ? vScale(vSub(shape.to, shape.at), length / old / 2) : [0, 0, length / 2];
+  shape.to = vAdd(mid, half); shape.at = vSub(mid, half);
+}
+
+// ---------------------------------------------------------------------
+// 7. NUMBERS AND LAYERS
+// ---------------------------------------------------------------------
+// The volume (each triangle and the middle make a little pyramid) and the skin's area, in mm³ and mm²
+function forgeVolumeArea(tris) {
+  let volume = 0, area = 0;
+  for (const t of tris) {
+    volume += vDot(t[0], vCross(t[1], t[2])) / 6;
+    area += vLength(vCross(vSub(t[1], t[0]), vSub(t[2], t[0]))) / 2;
+  }
+  return { volume: Math.abs(volume), area: area };
+}
+// How much plastic a printer really uses: a solid shell (about 0.9 mm: two walls), and an inside that's only
+// partly filled. We pretend the model is a ball with the same volume and skin; exact for a ball, close for the rest.
+function forgePlasticVolume(volume, area, fill) {
+  if (!volume || !area) return 0;
+  const radius = 3 * volume / area;
+  const inside = volume * Math.pow(Math.max(0, 1 - 0.9 / radius), 3);
+  return volume - inside + inside * Math.max(0, Math.min(1, fill));
+}
+
+// Cuts the model at height h. Gives the outline there as closed loops (outsides go one way round, holes the other).
+function forgeSliceLoops(tris, h) {
+  const next = new Map();      // where a piece of outline starts → where it ends
+  const cross = function (a, b) {
+    // always work from the same end, so two triangles that share an edge get exactly the same point
+    if (a[2] > b[2] || (a[2] === b[2] && (a[0] > b[0] || (a[0] === b[0] && a[1] > b[1])))) { const c = a; a = b; b = c; }
+    const t = (h - a[2]) / (b[2] - a[2]);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  };
+  for (const t of tris) {
+    const up = [t[0][2] > h, t[1][2] > h, t[2][2] > h];
+    if (up[0] === up[1] && up[1] === up[2]) continue;
+    let from = null, to = null;
+    for (let i = 0; i < 3; i++) {
+      const j = (i + 1) % 3;
+      if (up[i] === up[j]) continue;
+      if (up[i]) from = cross(t[i], t[j]); else to = cross(t[i], t[j]);
+    }
+    const key = from.join();
+    if (key === to.join()) continue;
+    if (!next.has(key)) next.set(key, []);
+    next.get(key).push([from, to]);
+  }
+  const loops = [];
+  for (const [start, list] of next) {
+    while (list.length) {
+      const loop = [];
+      let key = start;
+      for (;;) {
+        const found = next.get(key);
+        if (!found || !found.length) break;
+        const step = found.pop();
+        loop.push(step[0]);
+        key = step[1].join();
+        if (key === start) break;
+      }
+      if (loop.length > 2) loops.push(loop);
+    }
+  }
+  return loops;
+}
+function forgeLoopsArea(loops) {
+  let sum = 0;
+  for (const l of loops) for (let i = 0; i < l.length; i++) { const a = l[i], b = l[(i + 1) % l.length]; sum += (a[0] * b[1] - b[0] * a[1]) / 2; }
+  return Math.abs(sum);
+}
+// Only the part of the model below height h (open on top; the preview draws the lid).
+function forgeCutBelow(tris, h) {
+  const out = [];
+  for (const t of tris) {
+    const low = t.filter(function (p) { return p[2] <= h; }).length;
+    if (low === 3) { out.push(t); continue; }
+    if (low === 0) continue;
+    const shape = [];
+    for (let i = 0; i < 3; i++) {
+      const a = t[i], b = t[(i + 1) % 3];
+      if (a[2] <= h) shape.push(a);
+      if ((a[2] <= h) !== (b[2] <= h)) { const s = (h - a[2]) / (b[2] - a[2]); shape.push([a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, h]); }
+    }
+    for (let i = 1; i + 1 < shape.length; i++) { const piece = [shape[0], shape[i], shape[i + 1]]; if (t.paint) piece.paint = t.paint; out.push(piece); }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------
+// 8. TWO OR MORE COLORS: splitting, and the 3MF file
+// ---------------------------------------------------------------------
+// Splits a maker's model (from its grid) into the part below height h and the part above it.
+function forgeSplitAtHeight(grid, h, specks) {
+  const make = function (side) {
+    const v = new Float32Array(grid.values.length), layer = grid.nx * grid.ny;
+    for (let k = 0; k < grid.nz; k++) {
+      const past = (grid.origin[2] + k * grid.cell - h) * side;
+      for (let n = k * layer; n < (k + 1) * layer; n++) v[n] = Math.max(grid.values[n], past);
+    }
+    return forgeLosePieces(forgeSurfaceNets(v, grid.nx, grid.ny, grid.nz, grid.origin, grid.cell), specks, grid.cell);
+  };
+  return { below: make(1), above: make(-1) };
+}
+// Where do the raised words start? At the height where the layers suddenly get a lot smaller.
+function forgeFindStep(tris) {
+  const top = measureModel(tris).max[2], step = 0.2;
+  let best = top / 2, biggest = 0, before = null;
+  for (let h = 0.5; h < top; h += step) {
+    const area = forgeLoopsArea(forgeSliceLoops(tris, h));
+    if (before !== null && before - area > biggest) { biggest = before - area; best = h - step / 2; }
+    before = area;
+  }
+  return Math.round(best * 10) / 10;
+}
+
+// A 3MF file is a zip with a list of points and triangles for every part, in plain text (XML).
+// parts: [{ name, tris, color: "#rrggbb" }]. All parts belong to ONE object, so they stay lined up. The colors are
+// written twice: the standard 3MF way (a color list), and as a filament number for each part (Bambu Studio reads both).
+async function forgeMake3mf(parts, title) {
+  const safe = function (text) { return String(text).replace(/[\u0000-\u001f]/g, " ").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); };
+  const colors = [];
+  for (const p of parts) if (!colors.includes(p.color)) colors.push(p.color);
+  const colorList = 1, first = 2, whole = first + parts.length;
+  const xml = ['<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02">\n',
+    '<metadata name="Title">' + safe(title) + '</metadata>\n<metadata name="Application">Print Forge</metadata>\n<resources>\n<m:colorgroup id="' + colorList + '">'];
+  for (const c of colors) xml.push('<m:color color="' + c.toUpperCase() + 'FF"/>');
+  xml.push("</m:colorgroup>\n");
+  parts.forEach(function (p, n) {
+    const color = colors.indexOf(p.color), seen = new Map(), points = [], faces = [];
+    const number = function (q) {
+      const text = 'x="' + Number(q[0].toFixed(4)) + '" y="' + Number(q[1].toFixed(4)) + '" z="' + Number(q[2].toFixed(4)) + '"';
+      if (!seen.has(text)) { seen.set(text, seen.size); points.push("<vertex " + text + "/>"); }
+      return seen.get(text);
+    };
+    for (const t of p.tris) {
+      const a = number(t[0]), b = number(t[1]), c = number(t[2]);
+      if (a !== b && b !== c && c !== a) faces.push('<triangle v1="' + a + '" v2="' + b + '" v3="' + c + '" pid="' + colorList + '" p1="' + color + '"/>');
+    }
+    xml.push('<object id="' + (first + n) + '" type="model" name="' + safe(p.name) + '" pid="' + colorList + '" pindex="' + color + '"><mesh><vertices>', points.join(""), "</vertices><triangles>", faces.join(""), "</triangles></mesh></object>\n");
+  });
+  xml.push('<object id="' + whole + '" type="model" name="' + safe(title) + '"><components>');
+  parts.forEach(function (p, n) { xml.push('<component objectid="' + (first + n) + '"/>'); });
+  xml.push('</components></object>\n</resources>\n<build><item objectid="' + whole + '" transform="1 0 0 0 1 0 0 0 1 128 128 0"/></build>\n</model>');   // 128, 128: the middle of a 256 mm bed
+
+  const settings = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="' + whole + '">\n    <metadata key="name" value="' + safe(title) + '"/>\n    <metadata key="extruder" value="1"/>\n'];
+  parts.forEach(function (p, n) {
+    settings.push('    <part id="' + (first + n) + '" subtype="normal_part">\n      <metadata key="name" value="' + safe(p.name) + '"/>\n      <metadata key="extruder" value="' + (colors.indexOf(p.color) + 1) + '"/>\n    </part>\n');
+  });
+  settings.push("  </object>\n</config>\n");
+  const types = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/xml"/></Types>';
+  const links = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+  return forgeZip([["[Content_Types].xml", types], ["_rels/.rels", links], ["3D/3dmodel.model", xml.join("")], ["Metadata/model_settings.config", settings.join("")]]);
+}
+
+// A small zip maker: files = [[name, text], ...]. Squeezed when the browser can do that, stored as-is when it can't.
+async function forgeZip(files) {
+  const table = new Uint32Array(256);        // CRC-32: the checksum every zip file needs
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; }
+  const crcOf = function (bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const pieces = [], index = [];
+  let offset = 0;
+  // little-endian numbers: list = [[bytes, value], ...]
+  const pack = function (list) {
+    const view = new DataView(new ArrayBuffer(list.reduce(function (a, x) { return a + x[0]; }, 0)));
+    let at = 0;
+    for (const [size, value] of list) { if (size === 2) view.setUint16(at, value, true); else view.setUint32(at, value, true); at += size; }
+    return new Uint8Array(view.buffer);
+  };
+  for (const [name, text] of files) {
+    const raw = new TextEncoder().encode(text), nameBytes = new TextEncoder().encode(name), crc = crcOf(raw);
+    let data = raw, method = 0;
+    if (typeof CompressionStream === "function") {
+      try { data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); method = 8; }
+      catch (error) { data = raw; method = 0; }
+    }
+    const about = [[2, 20], [2, 0], [2, method], [2, 0], [2, 0x5c21], [4, crc], [4, data.length], [4, raw.length], [2, nameBytes.length], [2, 0]];
+    const head = pack([[4, 0x04034b50]].concat(about));
+    index.push(pack([[4, 0x02014b50], [2, 20]].concat(about, [[2, 0], [2, 0], [2, 0], [4, 0], [4, offset]])), nameBytes);
+    pieces.push(head, nameBytes, data);
+    offset += head.length + nameBytes.length + data.length;
+  }
+  const indexSize = index.reduce(function (a, b) { return a + b.length; }, 0);
+  const end = pack([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, indexSize], [4, offset], [2, 0]]);
+  return new Blob(pieces.concat(index, [end]), { type: "model/3mf" });
+}
+
+// ---------------------------------------------------------------------
+// 9. MORE GAME PIECES: monster tokens, condition rings and a whole set of dice
+// ---------------------------------------------------------------------
+// Words as a flat shape: how far is (x, y) from the letters, when they fill a w × h mm box in the middle?
+function forgeFlatWords(words, w, h) {
+  const grid = forgeTextGrid(words), b = grid.box;
+  const tw = b.x1 - b.x0 + 1, th = b.y1 - b.y0 + 1, mm = Math.min(w / tw, h / th);
+  const midU = (b.x0 + b.x1 + 1) / 2 - 0.5, midV = (b.y0 + b.y1 + 1) / 2 - 0.5;
+  const distance = function (x, y) {
+    const u = midU + x / mm, v = midV - y / mm;
+    const outU = Math.max(0, -u, u - (grid.w - 1)), outV = Math.max(0, -v, v - (grid.h - 1));
+    return (forgeSample(grid.edgeDist, grid.w, grid.h, u, v) + Math.sqrt(outU * outU + outV * outV)) * mm;
+  };
+  return { distance: distance, width: tw * mm, height: th * mm };
+}
+// Turns "how far is this point?" into triangles, inside the box from lo to hi.
+function forgeFromField(field, lo, hi, cell) {
+  const origin = lo.map(function (v) { return v - cell * 2; });
+  const n = [0, 1, 2].map(function (i) { return Math.ceil((hi[i] - lo[i] + cell * 4) / cell) + 1; });
+  const values = new Float32Array(n[0] * n[1] * n[2]);
+  let at = 0;
+  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) values[at++] = field(origin[0] + i * cell, origin[1] + j * cell, origin[2] + k * cell);
+  return forgeDropSpecks(forgeSurfaceNets(values, n[0], n[1], n[2], origin, cell));
+}
+// 🔘 MONSTER TOKEN: options { squares (1–4 on the 1-inch grid), number, shape: "round" or "hex" }
+function forgeToken(words, options) {
+  const o = options || {}, squares = Math.max(1, Math.min(4, Math.round(Number(o.squares) || 1)));
+  const r = (squares * 25.4 - 0.8) / 2, thick = 2.4, raise = 0.8, rimW = 1.4;   // a hair smaller than its squares, so neighbors fit
+  const name = String(words || "").trim().slice(0, 8) || "FOE", number = String(o.number || "").trim().slice(0, 3);
+  const room = (r - rimW - 1) * 2;
+  const label = forgeFlatWords(name, room * (number ? 0.8 : 0.9), room * (number ? 0.3 : 0.5));
+  const count = number ? forgeFlatWords(number, room * 0.6, room * 0.4) : null;
+  const edge = function (x, y) {
+    if (o.shape !== "hex") return Math.hypot(x, y) - r;
+    const ax = Math.abs(x), ay = Math.abs(y);
+    return Math.max(ax * 0.5 + ay * 0.866, ax) - r;      // flat sides left and right, r away from the middle
+  };
+  const field = function (x, y, z) {
+    const e = edge(x, y), slope = Math.max(0, 0.4 - z);   // a tiny slope at the bottom edge, so a squashed first layer doesn't stick out
+    const disc = Math.max(e + slope, -z, z - thick);
+    const text = count ? Math.min(label.distance(x, y - room * 0.2), count.distance(x, y + room * 0.17)) : label.distance(x, y);
+    const raised = Math.max(Math.min(Math.max(e, -rimW - e), Math.max(text, e + rimW)), thick - 0.5 - z, z - thick - raise);
+    return Math.min(disc, raised);
+  };
+  const reach = o.shape === "hex" ? r * 1.16 : r;
+  return forgeFromField(field, [-reach, -reach, 0], [reach, reach, thick + raise], Math.max(0.2, r / 90));
+}
+// ⭕ CONDITION RING: drops over a mini's round base, with a word on a tab in front.
+// options { base (how wide the mini's base is), gap (room on each side) }
+function forgeConditionRing(words, options) {
+  const o = options || {}, base = Math.max(15, Math.min(80, Number(o.base) || 25)), gap = Math.max(0.1, Math.min(1.5, Number(o.gap) || 0.4));
+  const inside = base / 2 + gap, outside = inside + 2, tall = 2.4, raise = 0.8;
+  const text = forgeFlatWords(String(words || "").trim().slice(0, 12) || "STUNNED", 60, 5);
+  const halfW = text.width / 2 + 2, halfH = text.height / 2 + 1.6, tabY = -outside - halfH + 1;   // the tab overlaps the ring by 1 mm
+  const field = function (x, y, z) {
+    const rr = Math.hypot(x, y), slab = Math.max(-z, z - tall);
+    const ring = Math.max(rr - outside, inside - rr, slab);
+    const tab = Math.max(Math.abs(x) - halfW, Math.abs(y - tabY) - halfH, inside - rr, slab);
+    const letters = Math.max(text.distance(x, y - tabY), tall - 0.5 - z, z - tall - raise);
+    return Math.min(ring, tab, letters);
+  };
+  const wide = Math.max(outside, halfW);
+  return forgeFromField(field, [-wide, tabY - halfH, 0], [wide, outside, tall + raise], Math.max(0.2, wide / 130));
+}
+// 🎲 A WHOLE SET: the seven dice most tabletop games use, side by side. The second d10 counts in tens (00 to 90).
+function forgeDiceSet(options) {
+  const size = Math.max(14, Math.min(30, Number(options && options.size) || 18));
+  const tens = []; for (let n = 1; n <= 10; n++) tens.push(n === 10 ? "00" : n + "0");
+  const list = [["d4", 4], ["d6", 6], ["d8", 8], ["d10", 10], ["d10 tens", 10, tens], ["d12", 12], ["d20", 20]];
+  const kept = forgeDie.info;                       // the 🎲 Roll it! button needs its own die
+  const parts = list.map(function (d) { return { name: d[0], tris: forgeDie({ sides: d[1], size: size, faceText: d[2] }) }; });
+  forgeDie.info = kept;
+  // two rows: four in front, three behind, with 4 mm between them
+  const widest = Math.max.apply(null, parts.map(function (p) { const s = measureModel(p.tris).size; return Math.max(s[0], s[1]); })) + 4;
+  parts.forEach(function (p, i) {
+    const row = i < 4 ? 0 : 1, inRow = row ? i - 4 : i, count = row ? 3 : 4, b = measureModel(p.tris), moved = new Map();
+    const dx = (inRow - (count - 1) / 2) * widest - (b.min[0] + b.max[0]) / 2, dy = (row - 0.5) * widest - (b.min[1] + b.max[1]) / 2;
+    p.tris = p.tris.map(function (t) { return t.map(function (q) { if (!moved.has(q)) moved.set(q, [q[0] + dx, q[1] + dy, q[2]]); return moved.get(q); }); });
+  });
+  return { parts: parts, tris: parts.reduce(function (all, p) { return all.concat(p.tris); }, []) };
 }

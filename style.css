@@ -430,17 +430,27 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
 
 /* 🎚️ the fine tuner in the Shapes tab */
 .tuner { border: 2px solid var(--orange); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: var(--bg); }
-.tuner.empty .tuner-grid, .tuner.empty .addbar { display: none; }
+.tuner.empty > :not(.tuner-head):not(#tunerHint) { display: none; }
 .tuner-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.tuner-head select { font: inherit; max-width: 100%; }
-.tuner-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; margin-top: 6px; }
-.tune-label { font-weight: 700; margin-right: 6px; }
-.tune-pad { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
-.tune-sliders { display: grid; gap: 4px; }
-.tune-sliders label { display: grid; grid-template-columns: 8.5em 1fr 4.2em; align-items: center; gap: 6px; font-size: 0.88rem; }
-.tune-sliders output { order: 2; text-align: right; font-variant-numeric: tabular-nums; }
-.tune-sliders input { order: 1; width: 100%; }
-@media (max-width: 600px) { .tuner-grid { grid-template-columns: 1fr; } }
+.tuner-head select, .tune-move select { font: inherit; font-size: 0.88rem; width: auto; max-width: 100%; padding: 5px 8px; }
+.tuner-grid { display: grid; gap: 6px; margin: 8px 0; }
+.tune-row { display: grid; grid-template-columns: 9.6em minmax(0, 1fr) 5.4em 1.8em; align-items: center; gap: 8px; font-size: 0.88rem; }
+.tune-row input[type=range] { width: 100%; min-width: 0; }
+.tune-row input[type=number] {
+  width: 100%; min-width: 0; font: inherit; text-align: right; padding: 5px 6px; color: var(--ink);
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+}
+.tune-unit { color: var(--soft); }
+.tune-pad { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; margin-top: 6px; }
+@media (max-width: 520px) {
+  .tuner { padding: 8px; }
+  .tune-row { grid-template-columns: 7em minmax(0, 1fr) 4.6em 1.4em; gap: 6px; font-size: 0.8rem; }
+  .tune-row input[type=number] { font-size: 1rem; }      /* 16px: iPhones zoom the page in on smaller boxes */
+}
+
+/* 💡 one-line tips */
+.tip-line { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--teal-soft); font-size: 0.85rem; }
+.tip-line:empty { display: none; }
 
 /* 📒 print log */
 .print-log { display: grid; gap: 8px; margin-top: 8px; }
@@ -459,3 +469,29 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
 /* 🖌️ Mini Painter paint pots */
 .mini-pot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(0,0,0,.35); cursor: pointer; padding: 0; }
 .mini-pot.on { outline: 3px solid var(--accent, #ff9a3d); outline-offset: 2px; }
+
+/* 📏 live numbers and 🔍 layers */
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 10px 0; }
+.numbers div { background: var(--bg); border-radius: 12px; padding: 8px 10px; }
+.numbers span { display: block; font-size: 0.78rem; color: var(--soft); }
+.numbers strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.numbers small { font-size: 0.75rem; font-weight: 600; color: var(--soft); }
+.fill-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px; gap: 8px; align-items: center; }
+.field .fill-row input[type=range] { padding: 0; }
+.layer-row { display: flex; gap: 8px; align-items: center; }
+.layer-row input { flex: 1; min-width: 0; }
+.small-number {
+  width: 76px; font: inherit; padding: 5px 6px; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px;
+}
+.addbar .hint select { width: auto; padding: 5px 8px; }
+#layerView { display: block; width: min(100%, 320px); aspect-ratio: 1; margin: 6px 0; background: var(--bg); border-radius: 12px; }
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; }
+.key.orange { background: #ff8a5c; }
+.key.red { background: #e5484d; }
+.addbar { align-items: center; }
+/* on a phone the tabs are one line you can swipe, so there's more room for the tools */
+@media (max-width: 520px) {
+  .tabbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tab { flex: none; }
+}
