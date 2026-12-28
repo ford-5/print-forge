@@ -96,7 +96,7 @@
         <button class="btn ghost small hidden" id="miniClear" type="button">🧽 Wash it off</button>
       </div>
       <p id="sizeInfo" class="info"></p>
-      <p id="printGuess" class="info print-guess"></p>
+      <p id="printGuess" class="print-cost" role="status"></p>
       <button class="btn big" id="downloadBtn">⬇ Download STL file</button>
       <div class="viewer-buttons">
         <button class="btn ghost small" id="shelfSaveBtn">💾 Save</button>
@@ -391,11 +391,11 @@
         <div class="numbers" id="numbers"></div>
         <div class="settings">
           <label class="field">Plastic
-            <select id="plastic"><option value="PETG">PETG</option><option value="PLA">PLA</option></select></label>
+            <select id="plastic"><option value="PETG">PETG Basic</option><option value="PLA">PLA</option></select></label>
           <label class="field">How full is the inside? (infill, %)
             <span class="fill-row"><input type="range" id="fillSlide" min="0" max="100" step="5" value="15" aria-label="How full, slider"><input type="number" id="fill" min="0" max="100" value="15" aria-label="How full, in percent"></span></label>
         </div>
-        <p class="hint">The weight is an <strong>estimate</strong>: it counts two solid walls plus the filled part of the inside, and no supports. Your slicer knows the exact number.</p>
+        <p class="hint">The weight is an <strong>estimate</strong>: it counts two solid walls plus the filled part of the inside, and no supports. The print time is an <strong>estimate</strong> too. Bambu Studio shows the real numbers after you slice.</p>
         <p class="info" id="buildInfo"></p>
         <h2><span class="step">🔍</span> Layer by layer</h2>
         <p class="hint">A printer builds from the bottom up, one thin layer at a time. Slide to cut the model at any height and look inside.</p>
@@ -565,9 +565,10 @@
       <section class="card tab-panel hidden" data-panel="colors">
         <h2><span class="step">🎨</span> Multicolor print</h2>
         <p class="hint">For printers with a multicolor unit. Give the pieces a color, then save a <strong>3MF</strong> file: it keeps every color as its own part. (An STL file can't hold colors.)</p>
+        <p class="hint">🧵 My filament (PETG Basic): blue, orange, white and gray. Coming soon: rainbow and black.</p>
         <div id="pieceColors">
           <div class="addbar">
-            <button class="btn ghost small" id="colorAuto">🌈 Color it for me (4 colors)</button>
+            <button class="btn ghost small" id="colorAuto">🎨 Color it for me (my 4 colors)</button>
             <button class="btn ghost small" id="colorNone">🧽 Clear the colors</button>
           </div>
           <div id="colorList" class="color-list"></div>
@@ -679,7 +680,7 @@
           <div class="addbar">
             <label class="hint">Spool weighs <input type="number" id="spoolWeighs" min="0" step="1" placeholder="e.g. 640" style="width: 80px;"> g</label>
             <label class="hint">Empty spool <input type="number" id="spoolEmpty" min="0" step="1" value="200" style="width: 70px;"> g</label>
-            <label class="hint"><select id="spoolKind" aria-label="Plastic type"><option value="1.24">PLA</option><option value="1.27">PETG</option><option value="1.04">ABS</option><option value="1.07">ASA</option><option value="1.21">TPU</option></select></label>
+            <label class="hint"><select id="spoolKind" aria-label="Plastic type"><option value="1.25">PETG Basic</option><option value="1.24">PLA</option><option value="1.04">ABS</option><option value="1.07">ASA</option><option value="1.21">TPU</option></select></label>
             <label class="hint"><select id="spoolThick" aria-label="Filament thickness"><option value="1.75">1.75 mm</option><option value="2.85">2.85 mm</option></select></label>
           </div>
           <p id="spoolResult" class="info" role="status"></p>
@@ -718,7 +719,7 @@
     // (skipping the browser's saved copies) and reloads.
     // When publishing: change PF_VERSION here AND the number in version.json.
     // =====================================================================
-    const PF_VERSION = "2026-12-27.1";
+    const PF_VERSION = "2026-12-28.1";
 
     // 🌗 LIGHT / DARK: follow the computer (auto), or pick light or dark (remembered in this browser)
     (function themeSwitch() {
@@ -1489,6 +1490,7 @@
     function rebuild() {
       if (!keepScale) rememberShapes();
       forgeSurfaceNets.count = 0;
+      el("printGuess").textContent = "";      // no old numbers if this build has nothing to show
       let result;
       try {
         if (el("tokenOn").checked || el("ringOn").checked || el("diceSetOn").checked) {
@@ -1620,7 +1622,7 @@
 
     // ⏱️ A rough guess of plastic and print time. The volume comes from the triangles; forgePlasticVolume
     // works out how much of it is really filled. Printers lay down about 12 to 30 g an hour.
-    const PLASTICS = { PLA: 1.24, PETG: 1.27 };      // grams for each cm³
+    const PLASTICS = { PLA: 1.24, PETG: 1.25 };      // grams for each cm³ (PETG Basic is 1.25)
     function plasticGuess(tris) {
       const m = forgeVolumeArea(tris), cm3 = m.volume / 1000;
       if (!cm3) return { cm3: 0, grams: 0, fast: 0, slow: 0 };
@@ -1631,13 +1633,20 @@
     // 📏 LIVE NUMBERS: under the model (short) and in the Numbers tab (big)
     function showNumbers(box) {
       const g = plasticGuess(model), one = function (n) { return n.toFixed(1); };
-      const weight = g.exact < 10 ? one(g.exact) : String(g.grams), plastic = el("plastic").value;
+      const weight = g.exact < 10 ? one(g.exact) : String(g.grams), plastic = el("plastic").selectedOptions[0].text;
+      const from = printTime(g.fast), to = printTime(g.slow);
+      const time = (from.split(" ")[1] === to.split(" ")[1] ? from.split(" ")[0] : from) + "–" + to;      // "20–35 min", or "40 min–1.6 h"
       lastGuess = g;
-      el("sizeInfo").textContent = "📏 " + box.size.map(one).join(" × ") + " mm (wide × deep × tall) · " + one(g.cm3) + " cm³ · about " + weight + " g of " + plastic + " (estimate)" +
-        (Math.max(box.size[0], box.size[1], box.size[2]) > 256 ? " · ⚠️ too big for a 256 mm printer" : "");
-      el("printGuess").textContent = "⏱️ Roughly " + printTime(g.fast) + " to " + printTime(g.slow) + " to print (faster printers are at the low end).";
+      el("sizeInfo").textContent = "📏 " + box.size.map(one).join(" × ") + " mm (wide × deep × tall) · " + one(g.cm3) + " cm³" +
+        (Math.max(box.size[0], box.size[1], box.size[2]) > 256 ? " · ⚠️ too big for the P2S (256 mm)" : "");
+      // the two numbers you need before every print
+      const cost = document.createElement("strong"), note = document.createElement("small");
+      cost.textContent = "⚖️ " + weight + " g " + plastic + " · ⏱️ " + time + " (estimate)";
+      note.textContent = " Bambu Studio gives the real numbers after slicing.";
+      el("printGuess").textContent = "";
+      el("printGuess").append(cost, note);
       el("numbers").textContent = "";
-      for (const n of [["Width", one(box.size[0]), "mm"], ["Depth", one(box.size[1]), "mm"], ["Height", one(box.size[2]), "mm"], ["Volume", one(g.cm3), "cm³"], ["Weight, about", weight, "g " + plastic]]) {
+      for (const n of [["Width", one(box.size[0]), "mm"], ["Depth", one(box.size[1]), "mm"], ["Height", one(box.size[2]), "mm"], ["Volume", one(g.cm3), "cm³"], ["Filament, about", weight, "g"], ["Print time, about", time, ""]]) {
         const card = document.createElement("div"), name = document.createElement("span"), value = document.createElement("strong"), unit = document.createElement("small");
         name.textContent = n[0]; value.textContent = n[1]; unit.textContent = " " + n[2];
         value.append(unit); card.append(name, value); el("numbers").append(card);
@@ -2021,12 +2030,12 @@
     }
 
     // 🖌️ MINI PAINTER: paint pots (the colors, plus 🖌️ my own paints), tap a part to paint it.
-    let miniPot = "red";
+    let miniPot = "blue";
     const miniUndo = [];   // [{ index, was }]
     function drawMiniPots() {
       const box = el("miniPots");
       box.innerHTML = "";
-      const pots = PART_COLORS.map(function (c) { return { key: c.key, name: c.name, rgb: c.rgb }; })
+      const pots = PART_COLORS.map(function (c) { return { key: c.key, name: c.name + (c.soon ? " (coming soon)" : ""), rgb: c.rgb, soon: c.soon }; })
         .concat(myPaints().map(function (m) { return { key: "my:" + m.id, name: "🖌️ " + m.name, rgb: hexRgb(m.hex) }; }));
       if (!pots.some(function (p) { return p.key === miniPot; })) miniPot = pots[0].key;
       for (const pot of pots) {
@@ -2035,6 +2044,7 @@
         b.className = "mini-pot" + (pot.key === miniPot ? " on" : "");
         b.style.background = "rgb(" + pot.rgb.join(",") + ")";
         b.title = pot.name;
+        b.disabled = Boolean(pot.soon);
         b.setAttribute("aria-label", "Paint " + pot.name);
         b.addEventListener("click", function () { miniPot = pot.key; drawMiniPots(); });
         box.append(b);
@@ -2256,7 +2266,7 @@
     const tabFromLink = new URLSearchParams(location.search).get("tab");   // e.g. ?tab=print opens the Print tab
     try { showTab(tabFromLink || localStorage.getItem("printForgeTab") || "ideas"); } catch (error) { showTab("ideas"); }
     el("shelfSaveBtn").addEventListener("click", function () { setTimeout(function () { if (el("shelfNote").classList.contains("good")) el("shelfNote").textContent += " (📚 Saved tab)"; }, 0); });
-    try { const sp = JSON.parse(localStorage.getItem("printForgeSpool") || "null"); if (sp) { el("spoolWeighs").value = sp.w || ""; el("spoolEmpty").value = sp.e || "200"; el("spoolKind").value = sp.k || "1.24"; el("spoolThick").value = sp.t || "1.75"; } } catch (error) { /* fine */ }
+    try { const sp = JSON.parse(localStorage.getItem("printForgeSpool") || "null"); if (sp) { el("spoolWeighs").value = sp.w || ""; el("spoolEmpty").value = sp.e || "200"; el("spoolKind").value = !sp.w || !sp.k || sp.k === "1.27" ? "1.25" : sp.k; el("spoolThick").value = sp.t || "1.75"; } } catch (error) { /* fine */ }
     for (const id of ["spoolWeighs", "spoolEmpty", "spoolKind", "spoolThick"]) el(id).addEventListener("input", spoolCheck);
     el("queueAddBtn").addEventListener("click", addToQueue);
     el("queueClear").addEventListener("click", function () { storeQueue(loadQueue().filter(function (item) { return !item.done; })); renderQueue(); });
@@ -2319,13 +2329,18 @@
     const SHAPE_KINDS = ["ball", "box", "cylinder", "cone", "rod", "ring"];
     // 🎨 COLOR BY PART: each Add shape can have a color; the preview paints every triangle the
     // color of the shape it's closest to. (The STL file has no colors: this is for planning paint.)
+    // The first four are the filament on the shelf. Got a new spool? Move its line up and add own: true.
     const PART_COLORS = [
-      { key: "red", name: "Red", icon: "🟥", rgb: [214, 64, 58] }, { key: "orange", name: "Orange", icon: "🟧", rgb: [245, 140, 50] },
-      { key: "gold", name: "Gold", icon: "🟨", rgb: [240, 196, 60] }, { key: "green", name: "Green", icon: "🟩", rgb: [80, 170, 80] },
-      { key: "blue", name: "Blue", icon: "🟦", rgb: [70, 130, 220] }, { key: "purple", name: "Purple", icon: "🟪", rgb: [150, 100, 210] },
-      { key: "brown", name: "Brown", icon: "🟫", rgb: [130, 85, 55] }, { key: "white", name: "White", icon: "⬜", rgb: [235, 235, 235] },
-      { key: "black", name: "Black", icon: "⬛", rgb: [60, 60, 70] }, { key: "pink", name: "Pink", icon: "🩷", rgb: [240, 140, 190] }
+      { key: "blue", name: "Blue", icon: "🟦", rgb: [70, 130, 220], own: true }, { key: "orange", name: "Orange", icon: "🟧", rgb: [245, 140, 50], own: true },
+      { key: "white", name: "White", icon: "⬜", rgb: [235, 235, 235], own: true }, { key: "gray", name: "Gray", icon: "🩶", rgb: [150, 155, 163], own: true },
+      { key: "black", name: "Black", icon: "⬛", rgb: [60, 60, 70], soon: true },
+      { key: "red", name: "Red", icon: "🟥", rgb: [214, 64, 58] }, { key: "gold", name: "Gold", icon: "🟨", rgb: [240, 196, 60] },
+      { key: "green", name: "Green", icon: "🟩", rgb: [80, 170, 80] }, { key: "purple", name: "Purple", icon: "🟪", rgb: [150, 100, 210] },
+      { key: "brown", name: "Brown", icon: "🟫", rgb: [130, 85, 55] }, { key: "pink", name: "Pink", icon: "🩷", rgb: [240, 140, 190] }
     ];
+    const OWN_COLORS = PART_COLORS.filter(function (c) { return c.own; });
+    // Shown but not pickable yet. (Rainbow isn't one color, so it can't be in the list above.)
+    const SOON_COLORS = [{ name: "Rainbow", icon: "🌈" }].concat(PART_COLORS.filter(function (c) { return c.soon; }));
     // 🖌️ MY PAINTS (the Paint Planner idea from App Master Apps): the paint pots you really own,
     // kept in this browser. Parts can use them, and the paint guide says which of your paints to use.
     function myPaints() {
@@ -3279,7 +3294,7 @@
     // 🎨 MULTICOLOR: colors for the pieces, and the 3MF file
     // =====================================================================
     function hexOf(rgb) { return "#" + rgb.map(function (n) { return n.toString(16).padStart(2, "0"); }).join(""); }
-    const NO_COLOR = { key: "", name: "Grey", rgb: [200, 204, 212] };
+    const NO_COLOR = { key: "", name: "Gray", rgb: [150, 155, 163] };      // the same as the gray filament
     // The chosen color for a piece (a number in the shape list, "extra" or "letters"), or null if there's none
     function chosenColor(key) {
       const rest = colorByKey(el("restColor").value), extra = colorByKey(el("extraColor").value);
@@ -3345,29 +3360,41 @@
       if (el("nameText").value.trim()) keys.push("letters");
       for (const k of keys) { const c = chosenColor(k) || NO_COLOR; if (!used.some(function (u) { return hexOf(u.rgb) === hexOf(c.rgb); })) used.push(c); }
       info.textContent = "🎨 " + used.length + (used.length === 1 ? " color: " : " colors: ") + used.map(function (c) { return c.name; }).join(", ") + "." +
-        (used.length > 4 ? " ⚠️ One multicolor unit holds 4 spools, so use 4 colors or fewer (unless you have more units)." : "");
+        (used.length > 4 ? " ⚠️ One multicolor unit holds 4 spools, so use 4 colors or fewer (unless you have more units)." : "") +
+        (used.length > 1 ? " Changing colors uses extra filament and time that the estimate doesn't count." : "");
     }
     function fillColorPick(pick, none) {
       pick.append(new Option("🎨 " + none, ""));
-      for (const c of PART_COLORS) pick.append(new Option(c.icon + " " + c.name, c.key));
+      const addGroup = function (label, colors) {
+        const group = document.createElement("optgroup"); group.label = label;
+        for (const c of colors) {
+          const choice = new Option(c.icon + " " + c.name, c.key || "soon");
+          choice.disabled = SOON_COLORS.includes(c);      // an old model that already uses black still shows it
+          group.append(choice);
+        }
+        pick.append(group);
+      };
+      addGroup("My filament", OWN_COLORS);
+      addGroup("Coming soon", SOON_COLORS);
+      addGroup("Other colors", PART_COLORS.filter(function (c) { return !c.own && !c.soon; }));
       const owned = myPaints();
       if (!owned.length) return;
       const group = document.createElement("optgroup"); group.label = "🖌️ My paints";
       for (const m of owned) group.append(new Option("🖌️ " + m.name, "my:" + m.id));
       pick.append(group);
     }
-    for (const [id, none] of [["restColor", "grey"], ["extraColor", "like the pieces with no color"], ["letterColor", "like the stand"], ["topColor", "grey"], ["bottomColor", "grey"]]) {
+    for (const [id, none] of [["restColor", "gray"], ["extraColor", "like the pieces with no color"], ["letterColor", "like the stand"], ["topColor", "gray"], ["bottomColor", "gray"]]) {
       fillColorPick(el(id), none);
       el(id).addEventListener("change", colorsChanged);
     }
-    el("topColor").value = "gold"; el("bottomColor").value = "black";
+    el("topColor").value = "white"; el("bottomColor").value = "blue";
     el("splitMm").addEventListener("change", function () { el("splitMm").dataset.typed = el("splitMm").value ? "yes" : ""; colorsChanged(); });
     el("splitFind").addEventListener("click", function () { el("splitMm").value = ""; el("splitMm").dataset.typed = ""; colorsChanged(); });
     el("colorAuto").addEventListener("click", function () {
       let i = 0;
-      for (const sh of shapes) if (sh.op !== "cut") sh.color = PART_COLORS[i++ % 4].key;
-      if (!el("extraColor").value) el("extraColor").value = PART_COLORS[0].key;
-      if (!el("letterColor").value) el("letterColor").value = PART_COLORS[2].key;
+      for (const sh of shapes) if (sh.op !== "cut") sh.color = OWN_COLORS[i++ % OWN_COLORS.length].key;
+      if (!el("extraColor").value) el("extraColor").value = "blue";
+      if (!el("letterColor").value) el("letterColor").value = "white";
       el("colorParts").checked = true; drawShapeList(); drawColors(); draw();
     });
     el("colorNone").addEventListener("click", function () {
@@ -3579,7 +3606,7 @@
       // Turning colors on with no colors picked: give each part one, so there's something to see
       if (el("colorParts").checked && !shapes.some(function (s) { return s.color; })) {
         let i = 0;
-        for (const s of shapes) if (s.op !== "cut") s.color = PART_COLORS[i++ % PART_COLORS.length].key;
+        for (const s of shapes) if (s.op !== "cut") s.color = OWN_COLORS[i++ % OWN_COLORS.length].key;
         drawShapeList();
       }
       paintModel();

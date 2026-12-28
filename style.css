@@ -226,7 +226,6 @@ footer { text-align: center; color: var(--soft); font-size: 0.85rem; padding: 10
 @media (max-width: 520px) { .update-btn { margin-left: auto; } }
 #surpriseBtn { flex: none; }
 @media (max-width: 520px) { #surpriseBtn { width: 100%; } }
-.print-guess { margin-top: -6px; }
 .topbar { flex-wrap: wrap; row-gap: 8px; }
 #themeBtn { margin-left: auto; }
 .tagline + #themeBtn { margin-left: 8px; }
@@ -379,6 +378,10 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
   #challengeBtn { display: none; }
   .btn.big { padding: 10px 14px; font-size: 0.95rem; }
 }
+/* ⚖️⏱️ grams and print time: always visible, on every screen size */
+.print-cost { margin: 4px 0 8px; font-size: 1rem; color: var(--ink); }
+.print-cost small { color: var(--soft); font-size: 0.8rem; }
+.mini-pot:disabled { opacity: 0.35; cursor: not-allowed; }
 /* 📱 one screen on a phone: the wish box on one line, a smaller model, the download button always showing */
 @media (max-width: 520px) {
   .topbar { padding: 6px 10px; }
@@ -390,7 +393,9 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
   #surpriseBtn::first-letter { font-size: 1rem; }
   #micBtn { padding: 8px 10px; }
   .hero #wishNote { font-size: 0.8rem; max-height: 2.6em; overflow: hidden; }
-  .viewer .info:not(:first-of-type), .viewer .print-guess { display: none; }
+  .viewer .info:not(:first-of-type) { display: none; }
+  .viewer .print-cost { font-size: 0.85rem; margin: 2px 0 6px; }
+  .viewer .print-cost small { display: none; }      /* the Numbers tab says it too */
   .viewer .info { font-size: 0.75rem; }
   .viewer .turnbar input[type=range] { display: none; }
   .viewer-buttons .btn { font-size: 0.75rem; padding: 6px 4px; }
@@ -409,7 +414,9 @@ footer { flex: none; padding: 2px 16px 6px; font-size: 0.75rem; }
   .hero #wishNote { display: none; }
   .workbench { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); margin-top: 4px; gap: 8px; }
   .viewer { padding: 6px; }
-  .viewer .turnbar, .viewer .info, .viewer .print-guess { display: none; }
+  .viewer .turnbar, .viewer .info { display: none; }
+  .viewer .print-cost { font-size: 0.8rem; margin: 2px 0; }
+  .viewer .print-cost small { display: none; }
   .btn.big { padding: 8px 12px; font-size: 0.9rem; }
   .viewer-buttons .btn { font-size: 0.75rem; padding: 4px; }
   .tab { padding: 4px 8px; font-size: 0.78rem; }
