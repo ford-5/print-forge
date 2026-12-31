@@ -42,7 +42,7 @@
 31. ✅ BUILT · ⭐🔨 **Hero minis**: pick a Dragon Table hero and Print Forge builds their figure.
 32. ✅ BUILT (🦷 mimic, 💰 treasure pile) · ⭐⚡ **Printable treasure chests** that match the Chest Maker.
 33. 🔨 **Dungeon tiles**: floor squares with walls and doors that fit together into a 3D map. ✅ BUILT (floor, wall, corner, door, corridor, pillar, stairs; 1–4 squares)
-34. ⚡ **Tower trophies**: a trophy with the Tower floor number you reached.
+34. ✅ BUILT · ⚡ **Tower trophies**: a trophy with the Tower floor number you reached.
 35. 🔨 **Monster minis**: any of the 288 monsters as a simple mini.
 36. ✅ BUILT · ⚡ **Dice tower** for game night.
 37. ✅ BUILT (fireball, fog cloud, wall of fire) · 🔨 **Spell effect markers**: a fireball circle, a fog cloud, a wall of fire.

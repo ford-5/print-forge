@@ -501,6 +501,19 @@
             <label class="check"><input type="checkbox" id="mint"> Coin maker on</label>
           </div>
         </details>
+        <details id="trophyBox" class="draw-box">
+          <summary>🏆 Tower trophies</summary>
+          <p class="hint">How high did you climb in Dragon Table's Tower? Make a stone tower with your floor on it. You get a stone ring for every boss floor (5, 10, 15 and 20), and a pointed roof at the very top.</p>
+          <div class="chips" id="trophyHeroes"></div>
+          <div class="addbar">
+            <label class="hint">Floor <input type="number" id="trophyFloor" min="1" max="20" value="5" class="small-number"></label>
+            <input type="text" id="trophyName" maxlength="12" placeholder="Hero's name" aria-label="Hero's name on the trophy" class="shape-search" style="max-width: 150px; margin: 0;">
+            <label class="hint">Tall <input type="number" id="trophyTall" min="60" max="140" value="80" class="small-number"> mm</label>
+            <button class="btn small" id="trophyBtn">🏆 Make the trophy</button>
+            <label class="check"><input type="checkbox" id="trophyOn"> Trophy maker on</label>
+          </div>
+          <p class="hint">Tip: it prints standing up, with no supports. No name? Leave the box empty and the floor gets bigger letters.</p>
+        </details>
         <details id="tileBox" class="draw-box">
           <summary>🏰 Dungeon tiles and 🌲 outdoor terrain</summary>
           <p class="hint">Floor squares on the 1-inch game grid, with stone walls, doors, corners and pillars. Print a few of each and push them together to build a 3D dungeon for your minis. 🌲 Outdoors (Terrain Forge): trees, rocks, a hill, a fence, and a river with a bridge, all on the same grid and all printable with no supports.</p>
@@ -776,7 +789,7 @@
   <script>
     const el = function (id) { return document.getElementById(id); };
     // The switches of all the makers (coins, dice, tiles…). Only one can be on; "" turns them all off.
-    const MAKER_SWITCHES = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "tokenOn", "ringOn", "diceSetOn", "cookie", "plaque"];
+    const MAKER_SWITCHES = ["pixelOn", "boxOn", "blockOn", "medalOn", "tileOn", "puzzleOn", "diceOn", "stampOn", "clipOn", "mint", "tokenOn", "ringOn", "diceSetOn", "trophyOn", "cookie", "plaque"];
     function onlyMaker(id) { for (const m of MAKER_SWITCHES) el(m).checked = m === id; }
     function makerOn() { return MAKER_SWITCHES.some(function (m) { return el(m).checked; }); }
 
@@ -1493,10 +1506,11 @@
       el("printGuess").textContent = "";      // no old numbers if this build has nothing to show
       let result;
       try {
-        if (el("tokenOn").checked || el("ringOn").checked || el("diceSetOn").checked) {
+        if (el("tokenOn").checked || el("ringOn").checked || el("diceSetOn").checked || el("trophyOn").checked) {
           const started = Date.now();
           if (el("tokenOn").checked) result = { tris: forgeToken(el("tokenText").value, { number: el("tokenNumber").value, squares: el("tokenSquares").value, shape: el("tokenShape").value }) };
           else if (el("ringOn").checked) result = { tris: forgeConditionRing(el("ringText").value, { base: el("ringBase").value, gap: el("ringGap").value }) };
+          else if (el("trophyOn").checked) result = { tris: forgeTowerTrophy(el("trophyName").value, { floor: el("trophyFloor").value, tall: el("trophyTall").value }) };
           else result = forgeDiceSet({ size: el("diceSize").value });
           result.seconds = (Date.now() - started) / 1000;
         } else if (el("blockOn").checked) {
@@ -3215,7 +3229,7 @@
     // 🎲 GAME MAKER: the cards at the top open the maker you tap. Dice, coins, tiles and clips are further up.
     // =====================================================================
     for (const card of [["🧙", "Minis", "miniBox"], ["🎲", "Dice", "diceBox"], ["🏰", "Tiles", "tileBox"], ["🔘", "Tokens", "tokenBox"], ["🪙", "Coins", "mintBox"],
-                        ["⭕", "Conditions", "ringBox"], ["🎯", "Turn order", "clipBox"], ["🗼", "Dice tower", ""], ["🗃️", "Box for it all", "boxBox"], ["📦", "Whole kit", "kitBox"]]) {
+                        ["⭕", "Conditions", "ringBox"], ["🎯", "Turn order", "clipBox"], ["🏆", "Trophies", "trophyBox"], ["🗼", "Dice tower", ""], ["🗃️", "Box for it all", "boxBox"], ["📦", "Whole kit", "kitBox"]]) {
       const b = document.createElement("button"), icon = document.createElement("span");
       b.type = "button"; b.className = "game-card"; icon.textContent = card[0];
       b.append(icon, card[1]);
@@ -3283,12 +3297,28 @@
       b.addEventListener("click", function () { el("ringText").value = w; makeRing(); });
       el("ringWords").append(b);
     }
+    // 🏆 Tower trophies: heroes who cleared a Tower floor in Dragon Table (same browser) get their own button
+    function makeTrophy() {
+      const floor = Math.max(1, Math.min(20, Math.round(Number(el("trophyFloor").value)) || 1)), name = el("trophyName").value.trim();
+      el("trophyFloor").value = String(floor);      // show the floor that really gets printed
+      startMaker("trophyOn", "tower-trophy-" + name + "-floor-" + floor, "🏆 Made a Tower trophy for " + (name ? name + ", " : "") + "floor " + floor + ".");
+    }
+    el("trophyBtn").addEventListener("click", makeTrophy);
+    for (const hero of forgeLoadHeroes()) {
+      const best = Math.min(20, Math.floor(Number(hero.tower && hero.tower.best)) || 0);
+      if (best < 1) continue;
+      const b = document.createElement("button"), name = hero.name.trim().slice(0, 12).trim();
+      b.className = "chip"; b.type = "button"; b.textContent = "🏆 " + name + ": floor " + best;
+      b.addEventListener("click", function () { el("trophyName").value = name; el("trophyFloor").value = String(best); makeTrophy(); });
+      el("trophyHeroes").append(b);
+    }
+    for (const id of ["trophyOn", "trophyFloor", "trophyName", "trophyTall"]) el(id).addEventListener("change", function () { if (el("trophyOn").checked) makeTrophy(); });
     el("diceSetBtn").addEventListener("click", function () { startMaker("diceSetOn", "dice-set", "🎲 Made a whole set: d4, d6, d8, d10, a d10 that counts in tens, d12 and d20."); });
     for (const id of ["tokenText", "tokenNumber", "tokenSquares", "tokenShape", "ringText", "ringBase", "ringGap", "diceSize"]) {
       el(id).addEventListener("change", function () { if (el("tokenOn").checked || el("ringOn").checked || el("diceSetOn").checked) rebuildSoon(0); });
     }
     // Ticking any maker's switch turns the other makers off
-    for (const id of MAKER_SWITCHES) el(id).addEventListener("change", function () { if (el(id).checked) onlyMaker(id); if (/^(token|ring|diceSet)On$/.test(id)) rebuildSoon(0); });
+    for (const id of MAKER_SWITCHES) el(id).addEventListener("change", function () { if (el(id).checked) onlyMaker(id); if (/^(token|ring|diceSet|trophy)On$/.test(id)) rebuildSoon(0); });
 
     // =====================================================================
     // 🎨 MULTICOLOR: colors for the pieces, and the 3MF file

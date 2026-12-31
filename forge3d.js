@@ -3020,6 +3020,48 @@ function forgeConditionRing(words, options) {
   const wide = Math.max(outside, halfW);
   return forgeFromField(field, [-wide, tabY - halfH, 0], [wide, outside, tall + raise], Math.max(0.2, wide / 130));
 }
+// 🏆 TOWER TROPHY: a little stone tower on a base that says which floor of Dragon Table's Tower you reached.
+// options { floor (1–20), tall (mm) }. Every 5th floor has a boss, so the tower gets a stone ring for each
+// boss floor reached, and floor 20 (the top) gets a pointed roof. Everything that sticks out grows at 45°, so it needs no supports.
+function forgeTowerTrophy(words, options) {
+  const o = options || {}, floor = Math.max(1, Math.min(20, Math.round(Number(o.floor)) || 1));
+  const tall = Math.max(60, Math.min(140, Number(o.tall) || 80)), roof = floor === 20, rings = Math.floor(floor / 5);
+  // The drawing below is always the same size. "scale" makes it as tall as you asked for.
+  const total = roof ? 90 : 76, scale = tall / total;
+  const halfW = 22, halfD = 17, baseTop = 20, raise = 0.9;
+  const name = String(words || "").trim().slice(0, 12);
+  const floorText = forgeFlatWords("FLOOR " + floor, 36, name ? 6 : 9), nameText = name ? forgeFlatWords(name, 36, 5) : null;
+  const slope = Math.SQRT1_2;      // turns "how far past a 45° line" into a real distance
+  // A slit with a pointed top, x is measured from its middle and z from its bottom
+  const slit = function (x, z, half, high) { return Math.max(Math.abs(x) - half, -z, (Math.abs(x) + z - high) * slope); };
+  const windows = [[-0.7, 34], [0.7, 42], [-0.7, 50], [0.7, 58]].map(function (w) { return { c: Math.cos(w[0]), s: Math.sin(w[0]), z: w[1] }; });
+  const field = function (px, py, pz) {
+    const x = px / scale, y = py / scale, z = pz / scale, rr = Math.hypot(x, y);
+    const side = Math.max(Math.abs(x) - halfW, Math.abs(y) - halfD);
+    const base = Math.max(side, -z, z - baseTop, (side + z - baseTop + 2) * slope);      // the top edges are sloped off
+    // the letters, on the front of the base (the front is where y is smallest)
+    const middle = nameText ? 5.2 : 9;
+    let letters = floorText.distance(x, z - middle);
+    if (nameText) letters = Math.min(letters, nameText.distance(x, z - 13.2));
+    letters = Math.max(letters, -halfD - raise - y, y + halfD - 0.5);
+    // the tower: a round wall, then a wider top with a walkway inside
+    const wall = 12 - (z - baseTop) * 0.02;
+    let tower = Math.max(rr - wall, baseTop - 1 - z, z - 68);
+    for (let i = 1; i <= rings; i++) tower = Math.min(tower, (rr - wall - 1.6 + Math.abs(z - 24 - i * 8)) * slope);
+    // the door and the windows are pressed 1.5 mm into the wall
+    let holes = y < 0 ? slit(x, z - baseTop, 3.2, 10.5) : 9;
+    for (const w of windows) if (x * w.s - y * w.c > 0) holes = Math.min(holes, slit(x * w.c + y * w.s, z - w.z, 1.1, 5));
+    tower = Math.max(tower, -Math.max(holes, wall - 1.5 - rr));
+    let top = Math.max(rr - 14, (rr - 11 - (z - 64)) * slope, 64 - z, z - 76);
+    if (roof) top = Math.min(top, Math.max((rr - 14 + (z - 76)) * slope, 75.5 - z));
+    else {
+      const turn = Math.PI / 4, a = Math.atan2(y, x), off = Math.abs(a - Math.round(a / turn) * turn);      // 8 gaps, all the way round
+      top = Math.max(top, -Math.max(rr - 11, 69 - z), -Math.max(rr * Math.sin(off) - 2.2, 72 - z));
+    }
+    return Math.min(base, letters, tower, top) * scale;
+  };
+  return forgeFromField(field, [-halfW * scale, (-halfD - raise) * scale, 0], [halfW * scale, halfD * scale, tall], Math.max(0.3, tall / 230));
+}
 // 🎲 A WHOLE SET: the seven dice most tabletop games use, side by side. The second d10 counts in tens (00 to 90).
 function forgeDiceSet(options) {
   const size = Math.max(14, Math.min(30, Number(options && options.size) || 18));

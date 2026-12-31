@@ -18,7 +18,8 @@ Open `index.html` in a browser, or serve the folder with any simple web server.
 - Tiny loose specks are dropped after building (`forgeDropSpecks`).
 - 🎚️ Fine tuner (Shapes tab): move, resize (mm, cm or %) and turn one piece at a time in real printed sizes. The scale is locked while tuning (`keepScale`), so the other pieces don't change.
 - 📏 Numbers & layers tab: size, volume, and an estimated weight (`forgePlasticVolume`: two walls plus the infill, no supports), and a slider that cuts the model at any layer (`forgeSliceLoops`).
-- 🎲 Game maker tab: minis, dice, dungeon tiles, tokens, coins, condition rings, turn-order clips and a print kit for tabletop games, all in one place.
+- 🎲 Game maker tab: minis, dice, dungeon tiles, tokens, coins, condition rings, turn-order clips, Tower trophies and a print kit for tabletop games, all in one place.
+- 🏆 Tower trophies (Game maker tab): `forgeTowerTrophy` makes a tower with the Dragon Table Tower floor you reached (1 to 20), a stone ring for each boss floor and a roof at 20. Heroes with `tower.best` in localStorage `characters` get a button.
 - 🎨 Multicolor tab: a color for each piece, saved as a 3MF with one part per color (`forgeMake3mf`). The file was checked by a script, but not yet opened in a slicer. Models from the medal, box, pixel and block makers can't be split into color parts yet.
 - 💡 Tips from 3D printing YouTubers, with links (`TIPS` in index.html).
 - 🔄 Update button: when publishing, bump `PF_VERSION` in index.html AND `version.json` (same text), so the button and the automatic check see the new version.
